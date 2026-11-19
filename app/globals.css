@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-paper: #f5f1e6;
+  --color-card: #fffdf7;
+  --color-ink: #1e2a1d;
+  --color-muted: #5f6b5c;
+  --color-line: #e4dcc8;
+  --color-leaf: #3d7a36;
+  --color-leaf-dark: #2b5a26;
+  --color-leaf-soft: #e4eedb;
+  --color-tomato: #d63f2a;
+  --color-tomato-dark: #b0301f;
+  --color-tomato-soft: #fbe4dc;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-display: var(--font-fraunces);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(61, 122, 54, 0.08) 0, transparent 40%),
+    radial-gradient(circle at 88% 82%, rgba(214, 63, 42, 0.07) 0, transparent 40%);
+  color: var(--color-ink);
+}
+
+@keyframes screen-in {
+  from { opacity: 0.6; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.screen-in { animation: screen-in 0.35s ease-out both; }
+
+@keyframes fill-bar {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.fill-bar { animation: fill-bar var(--dur, 2s) ease-in-out forwards; }
+
+@keyframes spin-rev { to { transform: rotate(-360deg); } }
+.spin-slow { animation: spin 3s linear infinite; transform-origin: center; transform-box: fill-box; }
+.spin-rev { animation: spin-rev 2s linear infinite; transform-origin: center; transform-box: fill-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-in, .spin-slow, .spin-rev { animation: none; }
+  .fill-bar { animation-duration: 0.01s; }
 }
