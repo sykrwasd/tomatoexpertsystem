@@ -2,15 +2,19 @@
 
 import { useEffect, useState } from "react";
 import {
-  DISEASES,
+  CONCLUSIONS,
+  GROUPS,
   RULES,
   SYMPTOMS,
-  diseaseById,
+  conclusionById,
+  keySymptoms,
+  rulesFor,
   symptomById,
-  type DiseaseId,
+  symptomsInGroup,
+  type ConclusionId,
   type SymptomId,
 } from "@/lib/knowledge";
-import { ANSWER_CF, FIRING_THRESHOLD, infer, type Answer, type Conclusion } from "@/lib/inference";
+import { ANSWER_CF, FIRING_THRESHOLD, infer, type Answer, type Result } from "@/lib/inference";
 import { LeafArt, TomatoLogo } from "./Art";
 import {
   Book,
@@ -26,20 +30,13 @@ import {
   Stethoscope,
 } from "./Icons";
 
-type Screen =
-  | "splash"
-  | "menu"
-  | "intro"
-  | "question"
-  | "processing"
-  | "result"
-  | "details"
-  | "kb"
-  | "about"
-  | "exit";
+type Screen = "splash" | "menu" | "intro" | "question" | "processing" | "result" | "details" | "kb" | "about" | "exit";
+type Answers = Partial<Record<SymptomId, Answer>>;
 
 const SPLASH_MS = 2400;
 const PROCESS_MS = 2200;
+const DISEASE_COUNT = CONCLUSIONS.filter((c) => c.kind === "Disease").length;
+const PEST_COUNT = CONCLUSIONS.filter((c) => c.kind === "Pest").length;
 
 const pct = (cf: number) => `${Math.round(cf * 100)}%`;
 
@@ -80,14 +77,13 @@ function Button({
 }: {
   children: React.ReactNode;
   onClick?: () => void;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary";
   disabled?: boolean;
   className?: string;
 }) {
   const styles = {
     primary: "bg-leaf text-white hover:bg-leaf-dark shadow-sm",
     secondary: "border border-line bg-white text-ink hover:border-leaf hover:text-leaf-dark",
-    ghost: "text-muted hover:text-ink hover:bg-leaf-soft",
   }[variant];
   return (
     <button
@@ -103,24 +99,32 @@ function Button({
 
 function HomeButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label="Main menu"
-      title="Main menu"
-      className="rounded-lg p-1.5 text-muted transition hover:bg-white hover:text-ink"
-    >
+    <button type="button" onClick={onClick} aria-label="Main menu" title="Main menu" className="rounded-lg p-1.5 text-muted transition hover:bg-white hover:text-ink">
       <Home className="size-5" />
     </button>
   );
 }
 
-function CfBar({ cf, tone = "leaf" }: { cf: number; tone?: "leaf" | "tomato" | "muted" }) {
-  const color = { leaf: "bg-leaf", tomato: "bg-tomato", muted: "bg-muted/50" }[tone];
+function CfBar({ cf, tone = "leaf" }: { cf: number; tone?: "leaf" | "muted" }) {
+  const color = { leaf: "bg-leaf", muted: "bg-muted/50" }[tone];
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-line/70">
       <div className={`h-full rounded-full ${color} transition-[width] duration-700`} style={{ width: pct(cf) }} />
     </div>
+  );
+}
+
+function Code({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "tomato" | "leaf" }) {
+  const c = { muted: "bg-paper text-muted", tomato: "bg-tomato-soft text-tomato-dark", leaf: "bg-leaf-soft text-leaf-dark" }[tone];
+  return <span className={`inline-block rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold ${c}`}>{children}</span>;
+}
+
+function KindBadge({ id }: { id: ConclusionId }) {
+  const c = conclusionById(id);
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.kind === "Pest" ? "bg-amber-100 text-amber-800" : "bg-tomato-soft text-tomato-dark"}`}>
+      {c.type}
+    </span>
   );
 }
 
@@ -141,9 +145,7 @@ function Splash({ onDone }: { onDone: () => void }) {
       <TomatoLogo className="size-40 shrink-0 sm:size-48" />
       <div className="flex-1">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-tomato">Knowledge-Based System</p>
-        <h1 className="mt-2 font-display text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-          Tomato Disease Diagnostic Expert System
-        </h1>
+        <h1 className="mt-2 font-display text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">Tomato Disease Diagnostic Expert System</h1>
         <div className="mt-8 h-2.5 w-full max-w-xs overflow-hidden rounded-full bg-line sm:max-w-sm">
           <div className="fill-bar h-full rounded-full bg-leaf" style={{ ["--dur" as string]: `${SPLASH_MS}ms` }} />
         </div>
@@ -155,8 +157,8 @@ function Splash({ onDone }: { onDone: () => void }) {
 
 function Menu({ go }: { go: (s: Screen) => void }) {
   const items = [
-    { label: "Diagnose Disease", desc: "Answer symptom questions to identify a disease", icon: Stethoscope, to: "intro" as Screen, primary: true },
-    { label: "Disease Information", desc: `Browse all ${DISEASES.length} diseases in the knowledge base`, icon: Book, to: "kb" as Screen },
+    { label: "Diagnose Disease", desc: "Answer symptom questions to identify a disease or pest", icon: Stethoscope, to: "intro" as Screen, primary: true },
+    { label: "Disease Information", desc: `Browse ${DISEASE_COUNT} diseases and ${PEST_COUNT} pests`, icon: Book, to: "kb" as Screen },
     { label: "About System", desc: "How the rule-based inference works", icon: Info, to: "about" as Screen },
     { label: "Exit", desc: "Close the application", icon: ExitIcon, to: "exit" as Screen },
   ];
@@ -172,9 +174,7 @@ function Menu({ go }: { go: (s: Screen) => void }) {
               type="button"
               onClick={() => go(to)}
               className={`group flex items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf ${
-                primary
-                  ? "border-leaf bg-leaf text-white hover:bg-leaf-dark"
-                  : "border-line bg-white hover:border-leaf hover:bg-leaf-soft/40"
+                primary ? "border-leaf bg-leaf text-white hover:bg-leaf-dark" : "border-line bg-white hover:border-leaf hover:bg-leaf-soft/40"
               }`}
             >
               <span className={`grid size-10 place-items-center rounded-lg ${primary ? "bg-white/15" : "bg-leaf-soft text-leaf-dark"}`}>
@@ -200,13 +200,11 @@ function Intro({ onStart, onHome }: { onStart: () => void; onHome: () => void })
         <div className="grid size-20 place-items-center rounded-2xl bg-leaf-soft text-leaf-dark">
           <Clipboard className="size-10" />
         </div>
-        <p className="mt-6 max-w-sm text-lg leading-relaxed">
-          Answer the following questions about the tomato plant&apos;s symptoms.
-        </p>
+        <p className="mt-6 max-w-sm text-lg leading-relaxed">Answer the following questions about the tomato plant&apos;s symptoms.</p>
         <ul className="mt-5 grid gap-2 text-left text-sm text-muted">
-          <li className="flex gap-2"><span className="text-leaf">●</span>{SYMPTOMS.length} questions covering leaves, stems, fruit and the whole plant.</li>
-          <li className="flex gap-2"><span className="text-leaf">●</span>Choose <b className="text-ink">Not sure</b> if you can&apos;t tell — it counts as partial evidence.</li>
-          <li className="flex gap-2"><span className="text-leaf">●</span>Compare your plant with the pictures shown for each symptom.</li>
+          <li className="flex gap-2"><span className="text-leaf">●</span>{SYMPTOMS.length} symptoms in {GROUPS.length} groups: leaves, stems, fruit, whole plant, insects &amp; environment.</li>
+          <li className="flex gap-2"><span className="text-leaf">●</span>Mark <b className="text-ink">Yes</b> for each symptom you observe, or <b className="text-ink">Not sure</b> if you can&apos;t tell.</li>
+          <li className="flex gap-2"><span className="text-leaf">●</span>Symptoms you leave unmarked are treated as <b className="text-ink">No</b>.</li>
         </ul>
         <Button onClick={onStart} className="mt-8 px-8">
           Start <ChevronRight className="size-4" />
@@ -216,32 +214,35 @@ function Intro({ onStart, onHome }: { onStart: () => void; onHome: () => void })
   );
 }
 
-const ANSWER_OPTIONS: { value: Answer; label: string }[] = [
+const OPTIONS: { value: Answer; label: string }[] = [
   { value: "yes", label: "Yes" },
-  { value: "no", label: "No" },
   { value: "unsure", label: "Not sure" },
 ];
 
-function Question({
+function GroupStep({
   index,
-  answer,
+  answers,
   onAnswer,
   onBack,
   onNext,
   onHome,
 }: {
   index: number;
-  answer?: Answer;
-  onAnswer: (a: Answer) => void;
+  answers: Answers;
+  onAnswer: (id: SymptomId, a: Answer | undefined) => void;
   onBack: () => void;
   onNext: () => void;
   onHome: () => void;
 }) {
-  const s = SYMPTOMS[index];
-  const last = index === SYMPTOMS.length - 1;
+  const g = GROUPS[index];
+  const items = symptomsInGroup(g.id);
+  const last = index === GROUPS.length - 1;
+  const marked = items.filter((s) => answers[s.id]).length;
+  const total = Object.keys(answers).length;
+
   return (
     <Window
-      title={`Symptom Assessment (${index + 1}/${SYMPTOMS.length})`}
+      title={`Symptom Assessment (${index + 1}/${GROUPS.length})`}
       icon={<TomatoLogo className="size-6" />}
       right={<HomeButton onClick={onHome} />}
       footer={
@@ -249,71 +250,82 @@ function Question({
           <Button variant="secondary" onClick={onBack}>
             <ChevronLeft className="size-4" /> Back
           </Button>
-          <Button onClick={onNext} disabled={!answer}>
+          <span className="hidden text-xs text-muted sm:block">{total} symptom{total === 1 ? "" : "s"} marked</span>
+          <Button onClick={onNext}>
             {last ? "Diagnose" : "Next"} <ChevronRight className="size-4" />
           </Button>
         </>
       }
     >
-      <div className="-mt-2 mb-6 h-1.5 w-full overflow-hidden rounded-full bg-line/70">
-        <div className="h-full rounded-full bg-tomato transition-[width] duration-300" style={{ width: `${((index + 1) / SYMPTOMS.length) * 100}%` }} />
+      <div className="-mt-2 mb-6 flex gap-1.5">
+        {GROUPS.map((x, i) => (
+          <div key={x.id} className={`h-1.5 flex-1 rounded-full ${i <= index ? "bg-tomato" : "bg-line/70"}`} />
+        ))}
       </div>
-      <div key={s.id} className="screen-in">
-        <span className="inline-block rounded-full bg-tomato-soft px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-tomato-dark">
-          {s.area}
-        </span>
-        <h3 className="mt-3 font-display text-xl font-semibold leading-snug sm:text-2xl">{s.question}</h3>
-        <p className="mt-1.5 text-sm text-muted">{s.hint}</p>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
-          <figure className="rounded-xl border-2 border-tomato/40 bg-tomato-soft/40 p-3">
-            <LeafArt variant={s.art} className="mx-auto h-32 w-full sm:h-36" />
-            <figcaption className="mt-2 text-center text-xs font-medium text-tomato-dark">Symptom</figcaption>
-          </figure>
-          <figure className="rounded-xl border-2 border-line bg-white p-3">
-            <LeafArt variant={s.art === "gray" || s.art === "fruit" ? "fruitHealthy" : "healthy"} className="mx-auto h-32 w-full sm:h-36" />
-            <figcaption className="mt-2 text-center text-xs font-medium text-muted">Healthy</figcaption>
-          </figure>
-        </div>
-
-        <fieldset className="mt-6">
-          <legend className="sr-only">Your answer</legend>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {ANSWER_OPTIONS.map((o) => {
-              const checked = answer === o.value;
-              return (
-                <label
-                  key={o.value}
-                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-medium transition has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-leaf ${
-                    checked ? "border-leaf bg-leaf-soft text-leaf-dark" : "border-line bg-white hover:border-leaf/50"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`q-${s.id}`}
-                    value={o.value}
-                    checked={checked}
-                    onChange={() => onAnswer(o.value)}
-                    className="sr-only"
-                  />
-                  <span className={`grid size-4 place-items-center rounded-full border-2 ${checked ? "border-leaf" : "border-muted/50"}`}>
-                    {checked && <span className="size-2 rounded-full bg-leaf" />}
-                  </span>
-                  {o.label}
-                </label>
-              );
-            })}
+      <div key={g.id} className="screen-in">
+        <div className="flex items-center gap-4">
+          <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-leaf-soft/60">
+            <LeafArt variant={g.art} className="size-12" />
           </div>
-        </fieldset>
+          <div>
+            <h3 className="font-display text-xl font-semibold leading-snug sm:text-2xl">{g.title}</h3>
+            <p className="text-sm text-muted">{g.subtitle}</p>
+          </div>
+        </div>
+        <p className="mt-4 text-xs text-muted">
+          {marked} of {items.length} marked in this group. Unmarked = No.
+        </p>
+
+        <ul className="mt-3 grid gap-2">
+          {items.map((s) => {
+            const a = answers[s.id];
+            return (
+              <li
+                key={s.id}
+                className={`flex flex-col gap-2 rounded-xl border px-3 py-2.5 transition sm:flex-row sm:items-center sm:gap-3 ${
+                  a === "yes" ? "border-leaf bg-leaf-soft/60" : a === "unsure" ? "border-amber-400/70 bg-amber-50" : "border-line bg-white"
+                }`}
+              >
+                <div className="flex flex-1 items-start gap-2.5">
+                  <Code tone={a ? "leaf" : "muted"}>{s.id}</Code>
+                  <span className="text-sm leading-snug">{s.text}</span>
+                </div>
+                <div className="flex shrink-0 gap-1.5 self-end sm:self-auto" role="group" aria-label={`Answer for ${s.id}`}>
+                  {OPTIONS.map((o) => {
+                    const on = a === o.value;
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => onAnswer(s.id, on ? undefined : o.value)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-leaf ${
+                          on
+                            ? o.value === "yes"
+                              ? "border-leaf bg-leaf text-white"
+                              : "border-amber-500 bg-amber-400 text-amber-950"
+                            : "border-line bg-white text-muted hover:border-leaf/60 hover:text-ink"
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </Window>
   );
 }
 
-function Cog({ size, className }: { size: number; className?: string }) {
+function Cog({ size, className, reverse }: { size: number; className?: string; reverse?: boolean }) {
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className={className} aria-hidden="true">
-      <g className={className?.includes("rev") ? "spin-rev" : "spin-slow"}>
+      <g className={reverse ? "spin-rev" : "spin-slow"}>
         <circle cx="50" cy="50" r="36" fill="none" stroke="currentColor" strokeWidth="14" strokeDasharray="14.1 14.1" />
         <circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" strokeWidth="6" />
         <circle cx="50" cy="50" r="11" fill="none" stroke="currentColor" strokeWidth="6" />
@@ -322,7 +334,7 @@ function Cog({ size, className }: { size: number; className?: string }) {
   );
 }
 
-function Processing({ onDone }: { onDone: () => void }) {
+function Processing({ onDone, factCount }: { onDone: () => void; factCount: number }) {
   useEffect(() => {
     const t = setTimeout(onDone, PROCESS_MS);
     return () => clearTimeout(t);
@@ -332,12 +344,15 @@ function Processing({ onDone }: { onDone: () => void }) {
       <div className="flex flex-col items-center py-6 text-center" role="status" aria-live="polite">
         <div className="relative h-32 w-44 text-leaf">
           <Cog size={96} className="absolute left-2 top-0" />
-          <Cog size={64} className="rev absolute bottom-0 right-2 text-tomato" />
+          <Cog size={64} reverse className="absolute bottom-0 right-2 text-tomato" />
         </div>
         <p className="mt-6 max-w-sm leading-relaxed">
           Analysing your answers using rule-based inference
           <br />
           <span className="text-muted">(Forward Chaining &amp; Certainty Factor)…</span>
+        </p>
+        <p className="mt-2 font-mono text-xs text-muted">
+          {factCount} facts · {RULES.length} rules · {CONCLUSIONS.length} conclusions
         </p>
         <div className="mt-6 h-2.5 w-full max-w-xs overflow-hidden rounded-full bg-line">
           <div className="fill-bar h-full rounded-full bg-leaf" style={{ ["--dur" as string]: `${PROCESS_MS}ms` }} />
@@ -347,14 +362,14 @@ function Processing({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Result({
+function ResultScreen({
   results,
   onDetails,
   onNew,
   onHome,
 }: {
-  results: Conclusion[];
-  onDetails: (id: DiseaseId) => void;
+  results: Result[];
+  onDetails: (id: ConclusionId) => void;
   onNew: () => void;
   onHome: () => void;
 }) {
@@ -363,21 +378,32 @@ function Result({
 
   if (!top) {
     return (
-      <Window title="Diagnosis Result" icon={<CheckCircle className="size-5" />} right={<HomeButton onClick={onHome} />}
-        footer={<><span /><Button onClick={onNew}><Refresh className="size-4" /> New Diagnosis</Button></>}>
+      <Window
+        title="Diagnosis Result"
+        icon={<CheckCircle className="size-5" />}
+        right={<HomeButton onClick={onHome} />}
+        footer={
+          <>
+            <span />
+            <Button onClick={onNew}>
+              <Refresh className="size-4" /> New Diagnosis
+            </Button>
+          </>
+        }
+      >
         <div className="flex flex-col items-center py-6 text-center">
           <LeafArt variant="healthy" className="size-32" />
           <h3 className="mt-4 font-display text-2xl font-semibold">No disease identified</h3>
           <p className="mt-2 max-w-sm text-muted">
-            None of the rules in the knowledge base fired. The plant may be healthy, or its symptoms may be caused by a condition not covered by this system (e.g., nutrient deficiency, pests).
+            None of the rules in the knowledge base fired. The plant may be healthy, or the observed symptoms are not covered by this system.
           </p>
         </div>
       </Window>
     );
   }
 
-  const d = diseaseById(top.disease);
-  const others = results.slice(1);
+  const d = conclusionById(top.id);
+  const others = results.slice(1, 5);
 
   return (
     <Window
@@ -400,9 +426,13 @@ function Result({
           <LeafArt variant={d.art} className="size-36" />
         </div>
         <div className="flex-1">
-          <p className="text-sm text-muted">Most likely disease</p>
+          <p className="text-sm text-muted">Most likely {d.kind === "Pest" ? "pest" : "disease"}</p>
           <h3 className="font-display text-3xl font-semibold tracking-tight">{d.name}</h3>
-          <p className="text-sm italic text-muted">{d.pathogen}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <Code tone="tomato">{d.id}</Code>
+            <KindBadge id={d.id} />
+            <span className="text-sm italic text-muted">{d.latin}</span>
+          </div>
           <div className="mt-4 flex items-baseline justify-between">
             <span className="text-sm font-medium">Certainty</span>
             <span className="font-mono text-lg font-semibold text-leaf-dark">
@@ -416,13 +446,20 @@ function Result({
       {others.length > 0 && (
         <div className="mt-7">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-muted">Other possibilities</h4>
-          <ul className="mt-3 grid gap-2.5">
-            {others.map((c) => (
-              <li key={c.disease}>
-                <button type="button" onClick={() => onDetails(c.disease)} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-leaf-soft/50">
-                  <span>{diseaseById(c.disease).name}</span>
-                  <span className="font-mono text-muted">{pct(c.cf)}</span>
-                  <span className="col-span-2"><CfBar cf={c.cf} tone="muted" /></span>
+          <ul className="mt-3 grid gap-1.5">
+            {others.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => onDetails(r.id)}
+                  className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-leaf-soft/50"
+                >
+                  <Code>{r.id}</Code>
+                  <span>{conclusionById(r.id).name}</span>
+                  <span className="font-mono text-muted">{pct(r.cf)}</span>
+                  <span className="col-span-3">
+                    <CfBar cf={r.cf} tone="muted" />
+                  </span>
                 </button>
               </li>
             ))}
@@ -442,13 +479,16 @@ function Result({
         </button>
         {showTrace && (
           <div className="border-t border-line px-4 py-3 text-sm">
-            {results.map((c) => (
-              <div key={c.disease} className="mb-3 last:mb-0">
-                <p className="font-medium">{diseaseById(c.disease).name}</p>
-                <ul className="mt-1 grid gap-1 font-mono text-xs text-muted">
-                  {c.fired.map((f) => (
-                    <li key={f.rule.id}>
-                      <span className="text-tomato-dark">{f.rule.id}</span>: IF {f.rule.if.join(" ∧ ")} (CF {f.premiseCf.toFixed(2)}) × {f.rule.cf} = {f.ruleCf.toFixed(2)} → combined {f.cfBefore.toFixed(2)} ⇒ <b className="text-ink">{f.cfAfter.toFixed(2)}</b>
+            {results.slice(0, 5).map((r) => (
+              <div key={r.id} className="mb-3 last:mb-0">
+                <p className="font-medium">
+                  {r.id} · {conclusionById(r.id).name} <span className="font-mono text-leaf-dark">= {r.cf.toFixed(2)}</span>
+                </p>
+                <ul className="mt-1 grid gap-1 overflow-x-auto font-mono text-xs text-muted">
+                  {r.fired.map((f) => (
+                    <li key={f.rule.id} className="whitespace-nowrap">
+                      <span className="text-tomato-dark">{f.rule.id}</span>: IF {f.rule.if.join(" ∧ ")} (CF {f.premiseCf.toFixed(2)}) × {f.rule.cf.toFixed(2)} ={" "}
+                      {f.ruleCf.toFixed(2)} → {f.cfBefore.toFixed(2)} ⇒ <b className="text-ink">{f.cfAfter.toFixed(2)}</b>
                     </li>
                   ))}
                 </ul>
@@ -461,12 +501,12 @@ function Result({
   );
 }
 
-function Details({ id, onBack, onHome }: { id: DiseaseId; onBack: () => void; onHome: () => void }) {
-  const d = diseaseById(id);
-  const rules = RULES.filter((r) => r.then === id);
+function Details({ id, onBack, onHome }: { id: ConclusionId; onBack: () => void; onHome: () => void }) {
+  const d = conclusionById(id);
+  const rules = rulesFor(id);
   return (
     <Window
-      title="Disease Information"
+      title={d.kind === "Pest" ? "Pest Information" : "Disease Information"}
       icon={<Book className="size-5" />}
       right={<HomeButton onClick={onHome} />}
       footer={
@@ -479,40 +519,52 @@ function Details({ id, onBack, onHome }: { id: DiseaseId; onBack: () => void; on
         <div className="mx-auto shrink-0 self-start rounded-2xl border border-line bg-leaf-soft/50 p-3 sm:mx-0">
           <LeafArt variant={d.art} className="size-36" />
         </div>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-3xl font-semibold tracking-tight">{d.name}</h3>
-            <span className="rounded-full bg-tomato-soft px-2.5 py-0.5 text-xs font-semibold text-tomato-dark">{d.type}</span>
+            <Code tone="tomato">{d.id}</Code>
+            <KindBadge id={d.id} />
           </div>
-          <p className="text-sm italic text-muted">{d.pathogen}</p>
+          <h3 className="mt-1 font-display text-3xl font-semibold tracking-tight">{d.name}</h3>
+          <p className="text-sm italic text-muted">{d.latin}</p>
 
           <h4 className="mt-5 text-sm font-semibold">Description</h4>
           <p className="mt-1 text-sm leading-relaxed">{d.description}</p>
 
           <h4 className="mt-5 text-sm font-semibold">Key symptoms</h4>
-          <ul className="mt-1.5 grid gap-1 text-sm">
-            {d.symptoms.map((s) => (
-              <li key={s} className="flex gap-2"><span className="text-tomato">•</span>{s}</li>
+          <ul className="mt-1.5 grid gap-1.5 text-sm">
+            {keySymptoms(id).map((s) => (
+              <li key={s.id} className="flex items-start gap-2">
+                <Code>{s.id}</Code>
+                <span>{s.text}</span>
+              </li>
             ))}
           </ul>
 
           <h4 className="mt-5 text-sm font-semibold">Treatment / Control</h4>
           <ul className="mt-1.5 grid gap-1.5 text-sm">
             {d.treatment.map((t) => (
-              <li key={t} className="flex gap-2"><span className="mt-0.5 text-leaf"><CheckCircle className="size-4" /></span>{t}</li>
+              <li key={t} className="flex gap-2">
+                <span className="mt-0.5 text-leaf">
+                  <CheckCircle className="size-4" />
+                </span>
+                {t}
+              </li>
             ))}
           </ul>
 
           <details className="mt-5 rounded-xl border border-line bg-paper/60 px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-medium">Rules in the knowledge base ({rules.length})</summary>
-            <ul className="mt-2 grid gap-1.5 text-xs">
+            <summary className="cursor-pointer font-medium">Production rules ({rules.length})</summary>
+            <ul className="mt-2 grid gap-1 overflow-x-auto font-mono text-xs">
               {rules.map((r) => (
-                <li key={r.id}>
-                  <span className="font-mono text-tomato-dark">{r.id}</span>: IF{" "}
+                <li key={r.id} className="whitespace-nowrap">
+                  <span className="text-tomato-dark">{r.id}</span>: IF [
                   {r.if.map((s, i) => (
-                    <span key={s}>{i > 0 && <b> AND </b>}<span className="text-muted">{symptomById(s).question.replace(/\?$/, "").replace(/^(Are|Is|Do|Does) (there )?/, "")}</span></span>
-                  ))}{" "}
-                  THEN {d.name} <span className="font-mono">(CF {r.cf})</span>
+                    <span key={s} title={symptomById(s).text}>
+                      {i > 0 && " AND "}
+                      <span className="underline decoration-dotted underline-offset-2">{s}</span>
+                    </span>
+                  ))}
+                  ] THEN [{d.id}] <span className="text-muted">(CF: {r.cf.toFixed(2)})</span>
                 </li>
               ))}
             </ul>
@@ -523,13 +575,41 @@ function Details({ id, onBack, onHome }: { id: DiseaseId; onBack: () => void; on
   );
 }
 
-function KnowledgeBase({ onOpen, onHome }: { onOpen: (id: DiseaseId) => void; onHome: () => void }) {
+function KnowledgeBase({ onOpen, onHome }: { onOpen: (id: ConclusionId) => void; onHome: () => void }) {
+  const [filter, setFilter] = useState<"All" | "Disease" | "Pest">("All");
+  const list = CONCLUSIONS.filter((c) => filter === "All" || c.kind === filter);
   return (
-    <Window title={`Disease Information (All)`} icon={<Book className="size-5" />} right={<HomeButton onClick={onHome} />}
-      footer={<Button variant="secondary" onClick={onHome}><ChevronLeft className="size-4" /> Main Menu</Button>}>
-      <p className="mb-4 text-sm text-muted">{DISEASES.length} tomato diseases covered by the knowledge base.</p>
+    <Window
+      title="Disease Information (All)"
+      icon={<Book className="size-5" />}
+      right={<HomeButton onClick={onHome} />}
+      footer={
+        <Button variant="secondary" onClick={onHome}>
+          <ChevronLeft className="size-4" /> Main Menu
+        </Button>
+      }
+    >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          {DISEASE_COUNT} diseases and {PEST_COUNT} pests in the knowledge base.
+        </p>
+        <div className="flex rounded-lg border border-line bg-white p-0.5 text-xs font-medium" role="tablist">
+          {(["All", "Disease", "Pest"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              role="tab"
+              aria-selected={filter === f}
+              onClick={() => setFilter(f)}
+              className={`rounded-md px-3 py-1.5 transition ${filter === f ? "bg-leaf text-white" : "text-muted hover:text-ink"}`}
+            >
+              {f === "All" ? "All" : `${f}s`}
+            </button>
+          ))}
+        </div>
+      </div>
       <ul className="grid gap-2.5 sm:grid-cols-2">
-        {DISEASES.map((d) => (
+        {list.map((d) => (
           <li key={d.id}>
             <button
               type="button"
@@ -539,11 +619,13 @@ function KnowledgeBase({ onOpen, onHome }: { onOpen: (id: DiseaseId) => void; on
               <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-leaf-soft/60">
                 <LeafArt variant={d.art} className="size-10" />
               </span>
-              <span className="flex-1">
-                <span className="block text-sm font-medium">{d.name}</span>
-                <span className="block text-xs text-muted">{d.type}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{d.name}</span>
+                <span className="block text-xs text-muted">
+                  <span className="font-mono">{d.id}</span> · {d.type}
+                </span>
               </span>
-              <ChevronRight className="size-4 text-muted transition group-hover:translate-x-0.5" />
+              <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
             </button>
           </li>
         ))}
@@ -554,17 +636,27 @@ function KnowledgeBase({ onOpen, onHome }: { onOpen: (id: DiseaseId) => void; on
 
 function About({ onHome }: { onHome: () => void }) {
   return (
-    <Window title="About System" icon={<Info className="size-5" />} right={<HomeButton onClick={onHome} />}
-      footer={<Button variant="secondary" onClick={onHome}><ChevronLeft className="size-4" /> Main Menu</Button>}>
+    <Window
+      title="About System"
+      icon={<Info className="size-5" />}
+      right={<HomeButton onClick={onHome} />}
+      footer={
+        <Button variant="secondary" onClick={onHome}>
+          <ChevronLeft className="size-4" /> Main Menu
+        </Button>
+      }
+    >
       <div className="grid gap-5 text-sm leading-relaxed">
         <p>
-          The <b>Tomato Disease Diagnostic Expert System</b> is a knowledge-based system that identifies common tomato diseases from observed symptoms. It was built for <b>ISP543 – Knowledge Based Systems</b>.
+          The <b>Tomato Disease Diagnostic Expert System</b> is a knowledge-based system that identifies tomato diseases, disorders and pests from observed symptoms.
+          It was built for <b>ISP543 – Knowledge Based Systems</b>.
         </p>
-        <dl className="grid grid-cols-3 gap-3 text-center">
+        <dl className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
           {[
-            [DISEASES.length, "Diseases"],
-            [SYMPTOMS.length, "Symptoms"],
-            [RULES.length, "Rules"],
+            [SYMPTOMS.length, "Symptoms (G)"],
+            [DISEASE_COUNT, "Diseases (P)"],
+            [PEST_COUNT, "Pests (H)"],
+            [RULES.length, "Rules (R)"],
           ].map(([n, l]) => (
             <div key={l} className="rounded-xl bg-leaf-soft/60 py-3">
               <dt className="sr-only">{l}</dt>
@@ -576,16 +668,19 @@ function About({ onHome }: { onHome: () => void }) {
         <div>
           <h4 className="font-semibold">Inference method</h4>
           <p className="mt-1 text-muted">
-            <b className="text-ink">Forward chaining</b>: every answer becomes a fact. The engine scans the rule base and fires each rule whose premises (combined with AND = minimum) reach a certainty of at least {FIRING_THRESHOLD}.
+            <b className="text-ink">Forward chaining</b>: every symptom you mark becomes a fact in working memory. The engine matches all {RULES.length} rules and fires each
+            rule whose premises (combined with AND = minimum) reach a certainty of at least {FIRING_THRESHOLD}.
           </p>
         </div>
         <div>
           <h4 className="font-semibold">Certainty factors</h4>
           <p className="mt-1 text-muted">
-            Answer certainty: Yes = {ANSWER_CF.yes.toFixed(1)}, Not sure = {ANSWER_CF.unsure.toFixed(1)}, No = {ANSWER_CF.no.toFixed(1)}.
-            A fired rule contributes CF<sub>premise</sub> × CF<sub>rule</sub>. Multiple rules for the same disease are combined with:
+            Answer certainty: Yes = {ANSWER_CF.yes.toFixed(1)}, Not sure = {ANSWER_CF.unsure.toFixed(1)}, unmarked = 0. A fired rule contributes CF<sub>premise</sub> ×
+            CF<sub>rule</sub>. Multiple rules for the same conclusion are combined with:
           </p>
-          <p className="mt-2 rounded-lg bg-paper px-3 py-2 text-center font-mono text-xs">CF<sub>combined</sub> = CF<sub>1</sub> + CF<sub>2</sub> × (1 − CF<sub>1</sub>)</p>
+          <p className="mt-2 rounded-lg bg-paper px-3 py-2 text-center font-mono text-xs">
+            CF<sub>combined</sub> = CF<sub>1</sub> + CF<sub>2</sub> × (1 − CF<sub>1</sub>)
+          </p>
         </div>
         <p className="rounded-xl border border-tomato/30 bg-tomato-soft/50 px-4 py-3 text-xs text-tomato-dark">
           This system is an educational aid. For serious outbreaks, confirm the diagnosis with an agricultural extension officer or plant pathology lab.
@@ -612,31 +707,45 @@ function Goodbye({ onRestart }: { onRestart: () => void }) {
 
 export default function ExpertSystem() {
   const [screen, setScreen] = useState<Screen>("splash");
-  const [qIndex, setQIndex] = useState(0);
-  const [answers, setAnswers] = useState<Partial<Record<SymptomId, Answer>>>({});
-  const [results, setResults] = useState<Conclusion[]>([]);
-  const [detail, setDetail] = useState<{ id: DiseaseId; from: Screen } | null>(null);
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState<Answers>({});
+  const [results, setResults] = useState<Result[]>([]);
+  const [detail, setDetail] = useState<{ id: ConclusionId; from: Screen } | null>(null);
 
   const goMenu = () => setScreen("menu");
 
   const startDiagnosis = () => {
     setAnswers({});
-    setQIndex(0);
+    setStep(0);
     setScreen("question");
   };
 
+  const setAnswer = (id: SymptomId, a: Answer | undefined) =>
+    setAnswers((prev) => {
+      const next = { ...prev };
+      if (a) next[id] = a;
+      else delete next[id];
+      return next;
+    });
+
   const next = () => {
-    if (qIndex < SYMPTOMS.length - 1) {
-      setQIndex(qIndex + 1);
+    if (step < GROUPS.length - 1) {
+      setStep(step + 1);
+      window.scrollTo({ top: 0 });
     } else {
       setResults(infer(answers));
       setScreen("processing");
     }
   };
 
-  const back = () => (qIndex > 0 ? setQIndex(qIndex - 1) : setScreen("intro"));
+  const back = () => {
+    if (step > 0) {
+      setStep(step - 1);
+      window.scrollTo({ top: 0 });
+    } else setScreen("intro");
+  };
 
-  const openDetails = (id: DiseaseId, from: Screen) => {
+  const openDetails = (id: ConclusionId, from: Screen) => {
     setDetail({ id, from });
     setScreen("details");
   };
@@ -653,22 +762,13 @@ export default function ExpertSystem() {
       view = <Intro onStart={startDiagnosis} onHome={goMenu} />;
       break;
     case "question":
-      view = (
-        <Question
-          index={qIndex}
-          answer={answers[SYMPTOMS[qIndex].id]}
-          onAnswer={(a) => setAnswers((prev) => ({ ...prev, [SYMPTOMS[qIndex].id]: a }))}
-          onBack={back}
-          onNext={next}
-          onHome={goMenu}
-        />
-      );
+      view = <GroupStep index={step} answers={answers} onAnswer={setAnswer} onBack={back} onNext={next} onHome={goMenu} />;
       break;
     case "processing":
-      view = <Processing onDone={() => setScreen("result")} />;
+      view = <Processing factCount={Object.keys(answers).length} onDone={() => setScreen("result")} />;
       break;
     case "result":
-      view = <Result results={results} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} onHome={goMenu} />;
+      view = <ResultScreen results={results} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} onHome={goMenu} />;
       break;
     case "details":
       view = detail && <Details id={detail.id} onBack={() => setScreen(detail.from)} onHome={goMenu} />;
