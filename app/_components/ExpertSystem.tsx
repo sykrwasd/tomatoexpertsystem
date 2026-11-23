@@ -540,7 +540,9 @@ function Details({ id, onBack, onHome }: { id: ConclusionId; onBack: () => void;
             ))}
           </ul>
 
-          <h4 className="mt-5 text-sm font-semibold">Treatment / Control</h4>
+          <h4 className="mt-5 flex items-center gap-2 text-sm font-semibold">
+            Treatment / Control <Code tone="leaf">{d.treatmentId}</Code>
+          </h4>
           <ul className="mt-1.5 grid gap-1.5 text-sm">
             {d.treatment.map((t) => (
               <li key={t} className="flex gap-2">
