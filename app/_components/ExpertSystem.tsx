@@ -48,22 +48,33 @@ function Window({
   right,
   children,
   footer,
+  wide,
 }: {
   title: string;
   icon?: React.ReactNode;
   right?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  wide?: boolean;
 }) {
+  const width = wide ? "max-w-6xl" : "max-w-4xl";
   return (
-    <section className="screen-in flex w-full flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_0_#e4dcc8,0_20px_50px_-20px_rgba(30,42,29,0.25)]">
-      <header className="flex items-center gap-3 border-b border-line bg-leaf-soft/70 px-5 py-3.5">
-        <span className="text-leaf-dark">{icon}</span>
-        <h2 className="flex-1 font-display text-lg font-semibold tracking-tight">{title}</h2>
-        {right}
+    <section className="screen-in flex flex-1 flex-col">
+      <header className="sticky top-0 z-10 border-b border-line bg-paper/85 px-5 py-4 backdrop-blur sm:px-10">
+        <div className={`mx-auto flex w-full items-center gap-3 ${width}`}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-leaf-soft text-leaf-dark">{icon}</span>
+          <h2 className="flex-1 font-display text-xl font-semibold tracking-tight">{title}</h2>
+          {right}
+        </div>
       </header>
-      <div className="flex-1 px-5 py-6 sm:px-8 sm:py-8">{children}</div>
-      {footer && <footer className="flex items-center justify-between gap-3 border-t border-line px-5 py-4 sm:px-8">{footer}</footer>}
+      <div className="flex-1 px-5 py-8 sm:px-10">
+        <div className={`mx-auto w-full ${width}`}>{children}</div>
+      </div>
+      {footer && (
+        <footer className="sticky bottom-0 z-10 border-t border-line bg-card/95 px-5 py-4 backdrop-blur sm:px-10">
+          <div className={`mx-auto flex w-full items-center justify-between gap-3 ${width}`}>{footer}</div>
+        </footer>
+      )}
     </section>
   );
 }
@@ -99,7 +110,7 @@ function Button({
 
 function HomeButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Main menu" title="Main menu" className="rounded-lg p-1.5 text-muted transition hover:bg-white hover:text-ink">
+    <button type="button" onClick={onClick} aria-label="Main menu" title="Main menu" className="rounded-lg p-1.5 text-muted transition hover:bg-white hover:text-ink lg:hidden">
       <Home className="size-5" />
     </button>
   );
@@ -156,40 +167,206 @@ function Splash({ onDone }: { onDone: () => void }) {
 }
 
 function Menu({ go }: { go: (s: Screen) => void }) {
-  const items = [
-    { label: "Diagnose Disease", desc: "Answer symptom questions to identify a disease or pest", icon: Stethoscope, to: "intro" as Screen, primary: true },
-    { label: "Disease Information", desc: `Browse ${DISEASE_COUNT} diseases and ${PEST_COUNT} pests`, icon: Book, to: "kb" as Screen },
-    { label: "About System", desc: "How the rule-based inference works", icon: Info, to: "about" as Screen },
-    { label: "Exit", desc: "Close the application", icon: ExitIcon, to: "exit" as Screen },
+  const stats = [
+    [SYMPTOMS.length, "Symptoms", "G01–G" + SYMPTOMS.length],
+    [DISEASE_COUNT, "Diseases", "P01–P" + String(DISEASE_COUNT).padStart(2, "0")],
+    [PEST_COUNT, "Pests", "H01–H" + String(PEST_COUNT).padStart(2, "0")],
+    [RULES.length, "Rules", "R001–R" + String(RULES.length).padStart(3, "0")],
+  ] as const;
+  const cards = [
+    { label: "Disease Information", desc: `Browse ${DISEASE_COUNT} diseases and ${PEST_COUNT} pests with treatments.`, icon: Book, to: "kb" as Screen },
+    { label: "About System", desc: "Forward chaining and certainty factor explained.", icon: Info, to: "about" as Screen },
   ];
   return (
-    <Window title="Tomato Disease Diagnostic Expert System" icon={<TomatoLogo className="size-8" />}>
-      <div className="relative">
-        <LeafArt variant="healthy" className="pointer-events-none absolute -bottom-10 -left-12 size-28 -rotate-45 opacity-15" />
-        <LeafArt variant="healthy" className="pointer-events-none absolute -right-10 -top-8 size-24 rotate-[140deg] opacity-15" />
-        <nav className="relative mx-auto flex max-w-md flex-col gap-3">
-          {items.map(({ label, desc, icon: Icon, to, primary }) => (
+    <Window title="Home" icon={<Home className="size-5" />} wide>
+      <div className="relative overflow-hidden rounded-3xl bg-leaf px-6 py-8 text-white sm:px-10 sm:py-10">
+        <LeafArt variant="healthy" className="pointer-events-none absolute -right-8 -top-10 size-56 rotate-[140deg] opacity-15" />
+        <LeafArt variant="healthy" className="pointer-events-none absolute -bottom-16 right-40 size-40 -rotate-12 opacity-10" />
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
+          <div className="grid size-24 shrink-0 place-items-center rounded-2xl bg-white/95 sm:size-28">
+            <TomatoLogo className="size-20 sm:size-24" />
+          </div>
+          <div className="flex-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Knowledge-Based System</p>
+            <h1 className="mt-1 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Tomato Disease Diagnostic Expert System</h1>
+            <p className="mt-2 max-w-xl text-sm text-white/80">
+              Identify tomato diseases and pests from observed symptoms using rule-based inference with certainty factors.
+            </p>
+            <button
+              type="button"
+              onClick={() => go("intro")}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-leaf-dark shadow-sm transition hover:bg-leaf-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <Stethoscope className="size-4" /> Diagnose Disease <ChevronRight className="size-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map(([n, label, range]) => (
+          <div key={label} className="rounded-2xl border border-line bg-card px-5 py-4">
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted">{label}</dt>
+            <dd className="mt-1 font-display text-3xl font-semibold text-leaf-dark">{n}</dd>
+            <dd className="font-mono text-[11px] text-muted">{range}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        {cards.map(({ label, desc, icon: Icon, to }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => go(to)}
+            className="group flex items-center gap-4 rounded-2xl border border-line bg-card px-5 py-4 text-left transition hover:border-leaf hover:bg-leaf-soft/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-leaf-soft text-leaf-dark">
+              <Icon className="size-5" />
+            </span>
+            <span className="flex-1">
+              <span className="block font-medium">{label}</span>
+              <span className="block text-sm text-muted">{desc}</span>
+            </span>
+            <ChevronRight className="size-4 text-muted transition group-hover:translate-x-0.5" />
+          </button>
+        ))}
+      </div>
+
+      <h3 className="mt-10 text-xs font-semibold uppercase tracking-wider text-muted">Covered in the knowledge base</h3>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {CONCLUSIONS.map((c) => (
+          <span key={c.id} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card py-1 pl-1 pr-3 text-xs">
+            <LeafArt variant={c.art} className="size-6" />
+            {c.name}
+          </span>
+        ))}
+      </div>
+    </Window>
+  );
+}
+
+const NAV: { label: string; icon: (p: { className?: string }) => React.ReactNode; to: Screen; match: Screen[] }[] = [
+  { label: "Home", icon: Home, to: "menu", match: ["menu"] },
+  { label: "Diagnose Disease", icon: Stethoscope, to: "intro", match: ["intro", "question", "processing", "result"] },
+  { label: "Disease Information", icon: Book, to: "kb", match: ["kb"] },
+  { label: "About System", icon: Info, to: "about", match: ["about"] },
+];
+
+function Sidebar({
+  active,
+  go,
+  step,
+  answers,
+  onStep,
+}: {
+  active: Screen;
+  go: (s: Screen) => void;
+  step: number;
+  answers: Answers;
+  onStep: (i: number) => void;
+}) {
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col border-r border-line bg-card lg:flex">
+      <div className="flex items-center gap-3 border-b border-line px-5 py-5">
+        <TomatoLogo className="size-11 shrink-0" />
+        <div className="leading-tight">
+          <p className="font-display text-[15px] font-semibold">Tomato Disease</p>
+          <p className="text-xs text-muted">Diagnostic Expert System</p>
+        </div>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main">
+        <ul className="grid gap-1">
+          {NAV.map(({ label, icon: Icon, to, match }) => {
+            const on = match.includes(active);
+            return (
+              <li key={label}>
+                <button
+                  type="button"
+                  onClick={() => go(to)}
+                  aria-current={on ? "page" : undefined}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition ${
+                    on ? "bg-leaf text-white" : "text-ink/80 hover:bg-leaf-soft/60 hover:text-ink"
+                  }`}
+                >
+                  <Icon className="size-[18px]" />
+                  {label}
+                </button>
+                {to === "intro" && active === "question" && (
+                  <ol className="mb-2 ml-5 mt-2 grid gap-0.5 border-l-2 border-line pl-3">
+                    {GROUPS.map((g, i) => {
+                      const n = symptomsInGroup(g.id).filter((s) => answers[s.id]).length;
+                      return (
+                        <li key={g.id}>
+                          <button
+                            type="button"
+                            onClick={() => onStep(i)}
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition ${
+                              i === step ? "bg-leaf-soft font-semibold text-leaf-dark" : "text-muted hover:text-ink"
+                            }`}
+                          >
+                            <span>
+                              {i + 1}. {g.title}
+                            </span>
+                            {n > 0 && <span className="rounded-full bg-tomato px-1.5 font-mono text-[10px] font-semibold text-white">{n}</span>}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="border-t border-line px-3 py-4">
+        <button
+          type="button"
+          onClick={() => go("exit")}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink/80 transition hover:bg-tomato-soft hover:text-tomato-dark"
+        >
+          <ExitIcon className="size-[18px]" /> Exit
+        </button>
+        <p className="mt-3 px-3 text-[11px] leading-relaxed text-muted">
+          ISP543 · Knowledge-Based System
+          <br />
+          Rule-Based with Certainty Factor
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+function MobileNav({ active, go }: { active: Screen; go: (s: Screen) => void }) {
+  return (
+    <div className="border-b border-line bg-card lg:hidden">
+      <div className="flex items-center gap-2.5 px-4 pt-3">
+        <TomatoLogo className="size-8" />
+        <p className="font-display text-sm font-semibold">Tomato Disease Diagnostic Expert System</p>
+      </div>
+      <nav className="flex gap-1.5 overflow-x-auto px-4 py-3" aria-label="Main">
+        {[...NAV, { label: "Exit", icon: ExitIcon, to: "exit" as Screen, match: [] as Screen[] }].map(({ label, icon: Icon, to, match }) => {
+          const on = match.includes(active);
+          return (
             <button
               key={label}
               type="button"
               onClick={() => go(to)}
-              className={`group flex items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf ${
-                primary ? "border-leaf bg-leaf text-white hover:bg-leaf-dark" : "border-line bg-white hover:border-leaf hover:bg-leaf-soft/40"
+              aria-current={on ? "page" : undefined}
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                on ? "border-leaf bg-leaf text-white" : "border-line bg-white text-muted"
               }`}
             >
-              <span className={`grid size-10 place-items-center rounded-lg ${primary ? "bg-white/15" : "bg-leaf-soft text-leaf-dark"}`}>
-                <Icon className="size-5" />
-              </span>
-              <span className="flex-1">
-                <span className="block font-medium">{label}</span>
-                <span className={`block text-xs ${primary ? "text-white/80" : "text-muted"}`}>{desc}</span>
-              </span>
-              <ChevronRight className={`size-4 transition group-hover:translate-x-0.5 ${primary ? "text-white/80" : "text-muted"}`} />
+              <Icon className="size-3.5" />
+              {label}
             </button>
-          ))}
-        </nav>
-      </div>
-    </Window>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 
@@ -243,7 +420,7 @@ function GroupStep({
   return (
     <Window
       title={`Symptom Assessment (${index + 1}/${GROUPS.length})`}
-      icon={<TomatoLogo className="size-6" />}
+      icon={<Clipboard className="size-5" />}
       right={<HomeButton onClick={onHome} />}
       footer={
         <>
@@ -786,10 +963,36 @@ export default function ExpertSystem() {
       break;
   }
 
+  if (screen === "splash" || screen === "exit") {
+    return (
+      <div className="flex min-h-dvh items-center justify-center px-4 py-10">
+        <div className="w-full max-w-2xl">{view}</div>
+      </div>
+    );
+  }
+
+  const active = screen === "details" && detail ? detail.from : screen;
+  const go = (s: Screen) => {
+    setScreen(s);
+    window.scrollTo({ top: 0 });
+  };
+
   return (
-    <div className="w-full max-w-2xl">
-      {view}
-      <p className="mt-4 text-center text-xs text-muted">ISP543 · Knowledge-Based System · Rule-Based with Certainty Factor</p>
+    <div className="flex min-h-dvh">
+      <Sidebar
+        active={active}
+        go={go}
+        step={step}
+        answers={answers}
+        onStep={(i) => {
+          setStep(i);
+          window.scrollTo({ top: 0 });
+        }}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <MobileNav active={active} go={go} />
+        <main className="flex flex-1 flex-col">{view}</main>
+      </div>
     </div>
   );
 }
