@@ -744,6 +744,22 @@ function ResultScreen({
         <AreasExamined areas={areas} />
       </div>
 
+      <div className="mt-6 rounded-2xl border border-leaf/30 bg-leaf-soft/40 px-5 py-4">
+        <h4 className="flex items-center gap-2 text-sm font-semibold">
+          Recommended Treatment / Control <Code tone="leaf">{d.treatmentId}</Code>
+        </h4>
+        <ul className="mt-2.5 grid gap-1.5 text-sm">
+          {d.treatment.map((t) => (
+            <li key={t} className="flex gap-2">
+              <span className="mt-0.5 shrink-0 text-leaf">
+                <CheckCircle className="size-4" />
+              </span>
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+
       {others.length > 0 && (
         <div className="mt-7">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-muted">Other possibilities</h4>
