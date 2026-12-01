@@ -684,79 +684,76 @@ function AreaResult({
   onDetails: (id: ConclusionId) => void;
 }) {
   const top = found[0];
+  const d = conclusionById(top.id);
   const others = found.slice(1, 4);
   return (
-    <section id={`area-${area.id}`} className="scroll-mt-24 rounded-2xl border border-line bg-card">
-      <header className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-leaf-soft/60">
-          <LeafArt variant={area.art} className="size-8" />
+    <section className="flex flex-col rounded-2xl border border-line bg-card">
+      <header className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-leaf-soft/60">
+          <LeafArt variant={area.art} className="size-6" />
         </span>
-        <h4 className="flex-1 font-display text-lg font-semibold">{area.title}</h4>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${top ? "bg-tomato-soft text-tomato-dark" : "bg-leaf-soft text-leaf-dark"}`}>
-          {top ? `${found.length} finding${found.length === 1 ? "" : "s"}` : "No problem detected"}
+        <h4 className="min-w-0 flex-1 truncate text-sm font-semibold">{area.title}</h4>
+        <span className="rounded-full bg-tomato-soft px-2 py-0.5 text-[11px] font-semibold text-tomato-dark">
+          {found.length} finding{found.length === 1 ? "" : "s"}
         </span>
       </header>
 
-      {!top ? (
-        <p className="px-5 py-4 text-sm text-muted">No rule fired from the symptoms you marked in this area.</p>
-      ) : (
-        <div className="grid gap-5 px-5 py-5">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div className="mx-auto shrink-0 rounded-2xl border border-line bg-leaf-soft/50 p-2.5 sm:mx-0">
-              <LeafArt variant={conclusionById(top.id).art} className="size-28" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-muted">Most likely {conclusionById(top.id).kind === "Pest" ? "pest" : "disease"}</p>
-              <h5 className="font-display text-2xl font-semibold tracking-tight">{conclusionById(top.id).name}</h5>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <Code tone="tomato">{top.id}</Code>
-                <KindBadge id={top.id} />
-                <span className="text-sm italic text-muted">{conclusionById(top.id).latin}</span>
-              </div>
-              <div className="mt-3 flex items-baseline justify-between">
-                <span className="text-sm font-medium">Certainty</span>
-                <span className="font-mono text-base font-semibold text-leaf-dark">
-                  {top.cf.toFixed(2)} <span className="text-sm text-muted">({pct(top.cf)})</span>
-                </span>
-              </div>
-              <CfBar cf={top.cf} />
-            </div>
+      <div className="flex flex-1 flex-col gap-4 px-4 py-4">
+        <div className="flex items-center gap-3">
+          <div className="shrink-0 rounded-xl border border-line bg-leaf-soft/50 p-1.5">
+            <LeafArt variant={d.art} className="size-16" />
           </div>
-
-          <TreatmentBox id={top.id} />
-
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            {others.length > 0 ? (
-              <div className="min-w-0 flex-1">
-                <h6 className="text-xs font-semibold uppercase tracking-wider text-muted">Other possibilities in this area</h6>
-                <ul className="mt-2 grid gap-1">
-                  {others.map((r) => (
-                    <li key={r.id}>
-                      <button
-                        type="button"
-                        onClick={() => onDetails(r.id)}
-                        className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-leaf-soft/50"
-                      >
-                        <Code>{r.id}</Code>
-                        <span>{conclusionById(r.id).name}</span>
-                        <span className="font-mono text-muted">{pct(r.cf)}</span>
-                        <span className="col-span-3">
-                          <CfBar cf={r.cf} tone="muted" />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <span />
-            )}
-            <Button variant="secondary" onClick={() => onDetails(top.id)}>
-              View Details <ChevronRight className="size-4" />
-            </Button>
+          <div className="min-w-0">
+            <p className="text-xs text-muted">Most likely {d.kind === "Pest" ? "pest" : "disease"}</p>
+            <h5 className="font-display text-xl font-semibold leading-tight tracking-tight">{d.name}</h5>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <Code tone="tomato">{d.id}</Code>
+              <KindBadge id={d.id} />
+            </div>
           </div>
         </div>
-      )}
+
+        <div>
+          <div className="flex items-baseline justify-between">
+            <span className="text-xs font-medium">Certainty</span>
+            <span className="font-mono text-sm font-semibold text-leaf-dark">
+              {top.cf.toFixed(2)} <span className="text-xs text-muted">({pct(top.cf)})</span>
+            </span>
+          </div>
+          <CfBar cf={top.cf} />
+        </div>
+
+        <TreatmentBox id={d.id} />
+
+        {others.length > 0 && (
+          <div>
+            <h6 className="text-[11px] font-semibold uppercase tracking-wider text-muted">Other possibilities</h6>
+            <ul className="mt-1.5 grid gap-1">
+              {others.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => onDetails(r.id)}
+                    className="grid w-full grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 rounded-lg px-1.5 py-1 text-left text-xs transition hover:bg-leaf-soft/50"
+                  >
+                    <span className="truncate">
+                      <span className="font-mono text-muted">{r.id}</span> {conclusionById(r.id).name}
+                    </span>
+                    <span className="font-mono text-muted">{pct(r.cf)}</span>
+                    <span className="col-span-2">
+                      <CfBar cf={r.cf} tone="muted" />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <Button variant="secondary" onClick={() => onDetails(d.id)} className="mt-auto w-full">
+          View Details <ChevronRight className="size-4" />
+        </Button>
+      </div>
     </section>
   );
 }
@@ -804,42 +801,35 @@ function ResultScreen({
   }
 
   const perArea = areas.map((a) => ({ area: a, found: resultsForArea(results, a.id) }));
-  const problems = new Set(perArea.flatMap((p) => (p.found[0] ? [p.found[0].id] : [])));
-  const affected = perArea.filter((p) => p.found.length > 0).length;
+  const withFindings = perArea.filter((p) => p.found.length > 0);
+  const clear = perArea.filter((p) => p.found.length === 0);
+  const problems = new Set(withFindings.map((p) => p.found[0].id));
+  const cols =
+    withFindings.length >= 3 ? "md:grid-cols-2 xl:grid-cols-3" : withFindings.length === 2 ? "md:grid-cols-2" : "max-w-xl";
 
   return (
-    <Window title="Diagnosis Result" icon={<CheckCircle className="size-5" />} right={<HomeButton onClick={onHome} />} footer={footer}>
-      {/* Summary: one line per examined area */}
-      <div className="rounded-2xl bg-leaf px-5 py-5 text-white sm:px-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">Summary</p>
-        <h3 className="mt-1 font-display text-2xl font-semibold">
-          {problems.size} problem{problems.size === 1 ? "" : "s"} detected in {affected} of {areas.length} area{areas.length === 1 ? "" : "s"}
-        </h3>
-        <ul className="mt-4 grid gap-2">
-          {perArea.map(({ area, found }) => (
-            <li key={area.id}>
-              <a
-                href={`#area-${area.id}`}
-                className="flex items-center gap-3 rounded-xl bg-white/10 px-3 py-2.5 text-sm transition hover:bg-white/20"
-              >
-                <span className="w-40 shrink-0 font-medium sm:w-52">{area.title}</span>
-                <ChevronRight className="size-4 shrink-0 text-white/60" />
-                {found[0] ? (
-                  <>
-                    <span className="min-w-0 flex-1 truncate font-semibold">{conclusionById(found[0].id).name}</span>
-                    <span className="font-mono text-white/80">{pct(found[0].cf)}</span>
-                  </>
-                ) : (
-                  <span className="flex-1 text-white/70">No problem detected</span>
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
+    <Window title="Diagnosis Result" icon={<CheckCircle className="size-5" />} right={<HomeButton onClick={onHome} />} footer={footer} wide>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 className="font-display text-2xl font-semibold tracking-tight">
+            {problems.size} problem{problems.size === 1 ? "" : "s"} detected in {withFindings.length} of {areas.length} area
+            {areas.length === 1 ? "" : "s"}
+          </h3>
+          {clear.length > 0 && (
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted">
+              No problem detected in:
+              {clear.map(({ area }) => (
+                <span key={area.id} className="rounded-full border border-line bg-card px-2 py-0.5 text-xs text-ink">
+                  {area.title}
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
       </div>
 
-      <div className="mt-6 grid gap-5">
-        {perArea.map(({ area, found }) => (
+      <div className={`mt-5 grid items-stretch gap-4 ${cols}`}>
+        {withFindings.map(({ area, found }) => (
           <AreaResult key={area.id} area={area} found={found} onDetails={onDetails} />
         ))}
       </div>
