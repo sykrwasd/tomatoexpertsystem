@@ -1,5 +1,5 @@
 // Forward-chaining inference engine with MYCIN-style certainty factors.
-import { CONCLUSIONS, RULES, type ConclusionId, type Rule, type SymptomId } from "./knowledge";
+import { CONCLUSIONS, RULES, symptomById, type ConclusionId, type Rule, type SymptomId } from "./knowledge";
 
 export type Answer = "yes" | "unsure";
 
@@ -48,4 +48,13 @@ export function infer(answers: Partial<Record<SymptomId, Answer>>): Result[] {
   }
 
   return [...results.values()].filter((r) => r.cf > 0).sort((a, b) => b.cf - a.cf);
+}
+
+/**
+ * Conclusions supported by evidence from one symptom group (plant area):
+ * those with at least one fired rule that uses a symptom from that area.
+ * Keeps the overall CF ranking.
+ */
+export function resultsForArea(results: Result[], area: string): Result[] {
+  return results.filter((r) => r.fired.some((f) => f.rule.if.some((s) => symptomById(s).group === area)));
 }
