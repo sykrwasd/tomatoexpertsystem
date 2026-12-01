@@ -61,18 +61,18 @@ function Window({
   const width = wide ? "max-w-6xl" : "max-w-4xl";
   return (
     <section className="screen-in flex flex-1 flex-col">
-      <header className="sticky top-0 z-10 border-b border-line bg-paper/85 px-5 py-4 backdrop-blur sm:px-10">
+      <header className="sticky top-0 z-10 border-b border-line bg-paper/85 px-4 py-3 backdrop-blur sm:px-10 sm:py-4">
         <div className={`mx-auto flex w-full items-center gap-3 ${width}`}>
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-leaf-soft text-leaf-dark">{icon}</span>
-          <h2 className="flex-1 font-display text-xl font-semibold tracking-tight">{title}</h2>
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-leaf-soft text-leaf-dark sm:size-9">{icon}</span>
+          <h2 className="min-w-0 flex-1 truncate font-display text-lg font-semibold tracking-tight sm:text-xl">{title}</h2>
           {right}
         </div>
       </header>
-      <div className="flex-1 px-5 py-8 sm:px-10">
+      <div className="flex-1 px-4 py-6 sm:px-10 sm:py-8">
         <div className={`mx-auto w-full ${width}`}>{children}</div>
       </div>
       {footer && (
-        <footer className="sticky bottom-0 z-10 border-t border-line bg-card/95 px-5 py-4 backdrop-blur sm:px-10">
+        <footer className="sticky bottom-16 z-10 border-t border-line bg-card/95 px-4 py-3 backdrop-blur sm:px-10 sm:py-4 lg:bottom-0">
           <div className={`mx-auto flex w-full items-center justify-between gap-3 ${width}`}>{footer}</div>
         </footer>
       )}
@@ -105,14 +105,6 @@ function Button({
       className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf disabled:cursor-not-allowed disabled:opacity-40 ${styles} ${className}`}
     >
       {children}
-    </button>
-  );
-}
-
-function HomeButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} aria-label="Main menu" title="Main menu" className="rounded-lg p-1.5 text-muted transition hover:bg-white hover:text-ink lg:hidden">
-      <Home className="size-5" />
     </button>
   );
 }
@@ -180,16 +172,16 @@ function Menu({ go }: { go: (s: Screen) => void }) {
   ];
   return (
     <Window title="Home" icon={<Home className="size-5" />} wide>
-      <div className="relative overflow-hidden rounded-3xl bg-leaf px-6 py-8 text-white sm:px-10 sm:py-10">
+      <div className="relative overflow-hidden rounded-3xl bg-leaf px-5 py-6 text-white sm:px-10 sm:py-10">
         <LeafArt variant="healthy" className="pointer-events-none absolute -right-8 -top-10 size-56 rotate-[140deg] opacity-15" />
         <LeafArt variant="healthy" className="pointer-events-none absolute -bottom-16 right-40 size-40 -rotate-12 opacity-10" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
-          <div className="grid size-24 shrink-0 place-items-center rounded-2xl bg-white/95 sm:size-28">
+          <div className="hidden size-28 shrink-0 place-items-center rounded-2xl bg-white/95 sm:grid">
             <TomatoLogo className="size-20 sm:size-24" />
           </div>
           <div className="flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Knowledge-Based System</p>
-            <h1 className="mt-1 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Tomato Disease Diagnostic Expert System</h1>
+            <h1 className="mt-1 font-display text-2xl font-semibold leading-tight tracking-tight sm:text-4xl">Tomato Disease Diagnostic Expert System</h1>
             <p className="mt-2 max-w-xl text-sm text-white/80">
               Identify tomato diseases and pests from observed symptoms using rule-based inference with certainty factors.
             </p>
@@ -206,9 +198,9 @@ function Menu({ go }: { go: (s: Screen) => void }) {
 
       <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(([n, label, range]) => (
-          <div key={label} className="rounded-2xl border border-line bg-card px-5 py-4">
+          <div key={label} className="rounded-2xl border border-line bg-card px-4 py-3 sm:px-5 sm:py-4">
             <dt className="text-xs font-medium uppercase tracking-wider text-muted">{label}</dt>
-            <dd className="mt-1 font-display text-3xl font-semibold text-leaf-dark">{n}</dd>
+            <dd className="mt-1 font-display text-2xl font-semibold text-leaf-dark sm:text-3xl">{n}</dd>
             <dd className="font-mono text-[11px] text-muted">{range}</dd>
           </div>
         ))}
@@ -345,37 +337,56 @@ function Sidebar({
 
 function MobileNav({ active, go }: { active: Screen; go: (s: Screen) => void }) {
   return (
-    <div className="border-b border-line bg-card lg:hidden">
-      <div className="flex items-center gap-2.5 px-4 pt-3">
-        <TomatoLogo className="size-8" />
-        <p className="font-display text-sm font-semibold">Tomato Disease Diagnostic Expert System</p>
+    <>
+      {/* Brand bar */}
+      <div className="flex items-center gap-2.5 border-b border-line bg-card px-4 py-2.5 lg:hidden">
+        <TomatoLogo className="size-7 shrink-0" />
+        <p className="truncate font-display text-sm font-semibold">Tomato Disease Diagnostic Expert System</p>
       </div>
-      <nav className="flex gap-1.5 overflow-x-auto px-4 py-3" aria-label="Main">
-        {[...NAV, { label: "Exit", icon: ExitIcon, to: "exit" as Screen, match: [] as Screen[] }].map(({ label, icon: Icon, to, match }) => {
-          const on = match.includes(active);
-          return (
-            <button
-              key={label}
-              type="button"
-              onClick={() => go(to)}
-              aria-current={on ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                on ? "border-leaf bg-leaf text-white" : "border-line bg-white text-muted"
-              }`}
-            >
-              <Icon className="size-3.5" />
-              {label}
-            </button>
-          );
-        })}
+
+      {/* Bottom tab bar */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        aria-label="Main"
+      >
+        <ul className="grid h-16 grid-cols-5">
+          {MOBILE_TABS.map(({ label, icon: Icon, to, match }) => {
+            const on = match.includes(active);
+            return (
+              <li key={label}>
+                <button
+                  type="button"
+                  onClick={() => go(to)}
+                  aria-current={on ? "page" : undefined}
+                  className={`flex h-full w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
+                    on ? "text-leaf-dark" : "text-muted"
+                  }`}
+                >
+                  <span className={`grid h-7 w-12 place-items-center rounded-full transition ${on ? "bg-leaf text-white" : ""}`}>
+                    <Icon className="size-[18px]" />
+                  </span>
+                  {label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
-    </div>
+    </>
   );
 }
 
-function Intro({ onStart, onHome }: { onStart: () => void; onHome: () => void }) {
+const MOBILE_TABS: typeof NAV = [
+  { ...NAV[0], label: "Home" },
+  { ...NAV[1], label: "Diagnose" },
+  { ...NAV[2], label: "Diseases" },
+  { ...NAV[3], label: "About" },
+  { label: "Exit", icon: ExitIcon, to: "exit", match: [] },
+];
+
+function Intro({ onStart }: { onStart: () => void }) {
   return (
-    <Window title="Diagnose Disease" icon={<Stethoscope className="size-5" />} right={<HomeButton onClick={onHome} />}>
+    <Window title="Diagnose Disease" icon={<Stethoscope className="size-5" />}>
       <div className="flex flex-col items-center py-4 text-center">
         <div className="grid size-20 place-items-center rounded-2xl bg-leaf-soft text-leaf-dark">
           <Clipboard className="size-10" />
@@ -401,14 +412,12 @@ function Areas({
   onToggleAll,
   onBack,
   onContinue,
-  onHome,
 }: {
   selected: string[];
   onToggle: (id: string) => void;
   onToggleAll: () => void;
   onBack: () => void;
   onContinue: () => void;
-  onHome: () => void;
 }) {
   const questions = selected.reduce((n, id) => n + symptomsInGroup(id).length, 0);
   const all = selected.length === GROUPS.length;
@@ -416,7 +425,7 @@ function Areas({
     <Window
       title="Affected Areas"
       icon={<Clipboard className="size-5" />}
-      right={<HomeButton onClick={onHome} />}
+     
       footer={
         <>
           <Button variant="secondary" onClick={onBack}>
@@ -452,12 +461,12 @@ function Areas({
               role="checkbox"
               aria-checked={on}
               onClick={() => onToggle(g.id)}
-              className={`flex items-start gap-4 rounded-2xl border-2 p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf ${
+              className={`flex items-start gap-3 rounded-2xl border-2 p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf sm:gap-4 sm:p-4 ${
                 on ? "border-leaf bg-leaf-soft/60" : "border-line bg-card hover:border-leaf/50"
               }`}
             >
-              <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-white">
-                <LeafArt variant={g.art} className="size-12" />
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white sm:size-16">
+                <LeafArt variant={g.art} className="size-9 sm:size-12" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{g.title}</span>
@@ -502,7 +511,6 @@ function GroupStep({
   onAnswer,
   onBack,
   onNext,
-  onHome,
 }: {
   index: number;
   groups: SymptomGroup[];
@@ -510,7 +518,6 @@ function GroupStep({
   onAnswer: (id: SymptomId, a: Answer | undefined) => void;
   onBack: () => void;
   onNext: () => void;
-  onHome: () => void;
 }) {
   const g = groups[index];
   const items = symptomsInGroup(g.id);
@@ -522,7 +529,7 @@ function GroupStep({
     <Window
       title={`Symptom Assessment (${index + 1}/${groups.length})`}
       icon={<Clipboard className="size-5" />}
-      right={<HomeButton onClick={onHome} />}
+     
       footer={
         <>
           <Button variant="secondary" onClick={onBack}>
@@ -763,13 +770,11 @@ function ResultScreen({
   areas,
   onDetails,
   onNew,
-  onHome,
 }: {
   results: Result[];
   areas: SymptomGroup[];
   onDetails: (id: ConclusionId) => void;
   onNew: () => void;
-  onHome: () => void;
 }) {
   const [showTrace, setShowTrace] = useState(false);
 
@@ -784,7 +789,7 @@ function ResultScreen({
 
   if (results.length === 0) {
     return (
-      <Window title="Diagnosis Result" icon={<CheckCircle className="size-5" />} right={<HomeButton onClick={onHome} />} footer={footer}>
+      <Window title="Diagnosis Result" icon={<CheckCircle className="size-5" />} footer={footer}>
         <div className="flex flex-col items-center py-6 text-center">
           <LeafArt variant="healthy" className="size-32" />
           <h3 className="mt-4 font-display text-2xl font-semibold">No disease identified</h3>
@@ -808,7 +813,7 @@ function ResultScreen({
     withFindings.length >= 3 ? "md:grid-cols-2 xl:grid-cols-3" : withFindings.length === 2 ? "md:grid-cols-2" : "max-w-xl";
 
   return (
-    <Window title="Diagnosis Result" icon={<CheckCircle className="size-5" />} right={<HomeButton onClick={onHome} />} footer={footer} wide>
+    <Window title="Diagnosis Result" icon={<CheckCircle className="size-5" />} footer={footer} wide>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="font-display text-2xl font-semibold tracking-tight">
@@ -868,14 +873,14 @@ function ResultScreen({
   );
 }
 
-function Details({ id, onBack, onHome }: { id: ConclusionId; onBack: () => void; onHome: () => void }) {
+function Details({ id, onBack }: { id: ConclusionId; onBack: () => void }) {
   const d = conclusionById(id);
   const rules = rulesFor(id);
   return (
     <Window
       title={d.kind === "Pest" ? "Pest Information" : "Disease Information"}
       icon={<Book className="size-5" />}
-      right={<HomeButton onClick={onHome} />}
+     
       footer={
         <Button variant="secondary" onClick={onBack}>
           <ChevronLeft className="size-4" /> Back
@@ -951,7 +956,7 @@ function KnowledgeBase({ onOpen, onHome }: { onOpen: (id: ConclusionId) => void;
     <Window
       title="Disease Information (All)"
       icon={<Book className="size-5" />}
-      right={<HomeButton onClick={onHome} />}
+     
       footer={
         <Button variant="secondary" onClick={onHome}>
           <ChevronLeft className="size-4" /> Main Menu
@@ -1008,7 +1013,7 @@ function About({ onHome }: { onHome: () => void }) {
     <Window
       title="About System"
       icon={<Info className="size-5" />}
-      right={<HomeButton onClick={onHome} />}
+     
       footer={
         <Button variant="secondary" onClick={onHome}>
           <ChevronLeft className="size-4" /> Main Menu
@@ -1146,7 +1151,7 @@ export default function ExpertSystem() {
       view = <Menu go={(s) => setScreen(s)} />;
       break;
     case "intro":
-      view = <Intro onStart={startDiagnosis} onHome={goMenu} />;
+      view = <Intro onStart={startDiagnosis} />;
       break;
     case "areas":
       view = (
@@ -1156,21 +1161,20 @@ export default function ExpertSystem() {
           onToggleAll={() => setAreas(areas.length === GROUPS.length ? [] : GROUPS.map((g) => g.id))}
           onBack={() => setScreen("intro")}
           onContinue={continueFromAreas}
-          onHome={goMenu}
         />
       );
       break;
     case "question":
-      view = <GroupStep index={step} groups={groups} answers={answers} onAnswer={setAnswer} onBack={back} onNext={next} onHome={goMenu} />;
+      view = <GroupStep index={step} groups={groups} answers={answers} onAnswer={setAnswer} onBack={back} onNext={next} />;
       break;
     case "processing":
       view = <Processing factCount={Object.keys(answers).length} onDone={() => setScreen("result")} />;
       break;
     case "result":
-      view = <ResultScreen results={results} areas={groups} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} onHome={goMenu} />;
+      view = <ResultScreen results={results} areas={groups} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} />;
       break;
     case "details":
-      view = detail && <Details id={detail.id} onBack={() => setScreen(detail.from)} onHome={goMenu} />;
+      view = detail && <Details id={detail.id} onBack={() => setScreen(detail.from)} />;
       break;
     case "kb":
       view = <KnowledgeBase onOpen={(id) => openDetails(id, "kb")} onHome={goMenu} />;
@@ -1212,7 +1216,7 @@ export default function ExpertSystem() {
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNav active={active} go={go} />
-        <main className="flex flex-1 flex-col">{view}</main>
+        <main className="flex flex-1 flex-col pb-16 lg:pb-0">{view}</main>
       </div>
     </div>
   );
