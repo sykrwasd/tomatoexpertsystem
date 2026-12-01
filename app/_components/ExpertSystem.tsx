@@ -13,6 +13,7 @@ import {
   symptomsInGroup,
   type ConclusionId,
   type SymptomId,
+  type SymptomGroup,
 } from "@/lib/knowledge";
 import { ANSWER_CF, FIRING_THRESHOLD, infer, type Answer, type Result } from "@/lib/inference";
 import { LeafArt, TomatoLogo } from "./Art";
@@ -30,7 +31,7 @@ import {
   Stethoscope,
 } from "./Icons";
 
-type Screen = "splash" | "menu" | "intro" | "question" | "processing" | "result" | "details" | "kb" | "about" | "exit";
+type Screen = "splash" | "menu" | "intro" | "areas" | "question" | "processing" | "result" | "details" | "kb" | "about" | "exit";
 type Answers = Partial<Record<SymptomId, Answer>>;
 
 const SPLASH_MS = 2400;
@@ -248,7 +249,7 @@ function Menu({ go }: { go: (s: Screen) => void }) {
 
 const NAV: { label: string; icon: (p: { className?: string }) => React.ReactNode; to: Screen; match: Screen[] }[] = [
   { label: "Home", icon: Home, to: "menu", match: ["menu"] },
-  { label: "Diagnose Disease", icon: Stethoscope, to: "intro", match: ["intro", "question", "processing", "result"] },
+  { label: "Diagnose Disease", icon: Stethoscope, to: "intro", match: ["intro", "areas", "question", "processing", "result"] },
   { label: "Disease Information", icon: Book, to: "kb", match: ["kb"] },
   { label: "About System", icon: Info, to: "about", match: ["about"] },
 ];
@@ -257,12 +258,14 @@ function Sidebar({
   active,
   go,
   step,
+  groups,
   answers,
   onStep,
 }: {
   active: Screen;
   go: (s: Screen) => void;
   step: number;
+  groups: SymptomGroup[];
   answers: Answers;
   onStep: (i: number) => void;
 }) {
@@ -295,7 +298,7 @@ function Sidebar({
                 </button>
                 {to === "intro" && active === "question" && (
                   <ol className="mb-2 ml-5 mt-2 grid gap-0.5 border-l-2 border-line pl-3">
-                    {GROUPS.map((g, i) => {
+                    {groups.map((g, i) => {
                       const n = symptomsInGroup(g.id).filter((s) => answers[s.id]).length;
                       return (
                         <li key={g.id}>
@@ -379,7 +382,8 @@ function Intro({ onStart, onHome }: { onStart: () => void; onHome: () => void })
         </div>
         <p className="mt-6 max-w-sm text-lg leading-relaxed">Answer the following questions about the tomato plant&apos;s symptoms.</p>
         <ul className="mt-5 grid gap-2 text-left text-sm text-muted">
-          <li className="flex gap-2"><span className="text-leaf">●</span>{SYMPTOMS.length} symptoms in {GROUPS.length} groups: leaves, stems, fruit, whole plant, insects &amp; environment.</li>
+          <li className="flex gap-2"><span className="text-leaf">●</span>First, choose which parts of the plant are affected (leaves, stems, fruit, whole plant, insects &amp; environment).</li>
+          <li className="flex gap-2"><span className="text-leaf">●</span>You will only be asked about the areas you choose.</li>
           <li className="flex gap-2"><span className="text-leaf">●</span>Mark <b className="text-ink">Yes</b> for each symptom you observe, or <b className="text-ink">Not sure</b> if you can&apos;t tell.</li>
           <li className="flex gap-2"><span className="text-leaf">●</span>Symptoms you leave unmarked are treated as <b className="text-ink">No</b>.</li>
         </ul>
@@ -391,6 +395,101 @@ function Intro({ onStart, onHome }: { onStart: () => void; onHome: () => void })
   );
 }
 
+function Areas({
+  selected,
+  onToggle,
+  onToggleAll,
+  onBack,
+  onContinue,
+  onHome,
+}: {
+  selected: string[];
+  onToggle: (id: string) => void;
+  onToggleAll: () => void;
+  onBack: () => void;
+  onContinue: () => void;
+  onHome: () => void;
+}) {
+  const questions = selected.reduce((n, id) => n + symptomsInGroup(id).length, 0);
+  const all = selected.length === GROUPS.length;
+  return (
+    <Window
+      title="Affected Areas"
+      icon={<Clipboard className="size-5" />}
+      right={<HomeButton onClick={onHome} />}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onBack}>
+            <ChevronLeft className="size-4" /> Back
+          </Button>
+          <span className="hidden text-xs text-muted sm:block">
+            {selected.length} area{selected.length === 1 ? "" : "s"} · {questions} question{questions === 1 ? "" : "s"}
+          </span>
+          <Button onClick={onContinue} disabled={selected.length === 0}>
+            Continue <ChevronRight className="size-4" />
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 className="font-display text-2xl font-semibold tracking-tight">Where do you see the problem?</h3>
+          <p className="mt-1 text-sm text-muted">Select every part of the plant that shows symptoms. Only questions for the selected areas will be asked.</p>
+        </div>
+        <button type="button" onClick={onToggleAll} className="text-sm font-medium text-leaf-dark underline-offset-4 hover:underline">
+          {all ? "Clear all" : "Select all"}
+        </button>
+      </div>
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        {GROUPS.map((g) => {
+          const on = selected.includes(g.id);
+          const n = symptomsInGroup(g.id).length;
+          return (
+            <button
+              key={g.id}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              onClick={() => onToggle(g.id)}
+              className={`flex items-start gap-4 rounded-2xl border-2 p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf ${
+                on ? "border-leaf bg-leaf-soft/60" : "border-line bg-card hover:border-leaf/50"
+              }`}
+            >
+              <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-white">
+                <LeafArt variant={g.art} className="size-12" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{g.title}</span>
+                <span className="mt-0.5 block text-sm leading-snug text-muted">{g.subtitle}</span>
+                <span className="mt-1.5 block font-mono text-[11px] text-muted">{n} questions</span>
+              </span>
+              <span
+                className={`mt-1 grid size-5 shrink-0 place-items-center rounded-md border-2 transition ${
+                  on ? "border-leaf bg-leaf text-white" : "border-muted/40 bg-white"
+                }`}
+                aria-hidden="true"
+              >
+                {on && (
+                  <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {selected.length > 0 && !selected.includes("env") && (
+        <p className="mt-5 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <b>Tip:</b> also selecting <b>Insects &amp; Environment</b> (humidity, heat, chemical use, insects) can raise the certainty of many diagnoses.
+        </p>
+      )}
+    </Window>
+  );
+}
+
 const OPTIONS: { value: Answer; label: string }[] = [
   { value: "yes", label: "Yes" },
   { value: "unsure", label: "Not sure" },
@@ -398,6 +497,7 @@ const OPTIONS: { value: Answer; label: string }[] = [
 
 function GroupStep({
   index,
+  groups,
   answers,
   onAnswer,
   onBack,
@@ -405,21 +505,22 @@ function GroupStep({
   onHome,
 }: {
   index: number;
+  groups: SymptomGroup[];
   answers: Answers;
   onAnswer: (id: SymptomId, a: Answer | undefined) => void;
   onBack: () => void;
   onNext: () => void;
   onHome: () => void;
 }) {
-  const g = GROUPS[index];
+  const g = groups[index];
   const items = symptomsInGroup(g.id);
-  const last = index === GROUPS.length - 1;
+  const last = index === groups.length - 1;
   const marked = items.filter((s) => answers[s.id]).length;
   const total = Object.keys(answers).length;
 
   return (
     <Window
-      title={`Symptom Assessment (${index + 1}/${GROUPS.length})`}
+      title={`Symptom Assessment (${index + 1}/${groups.length})`}
       icon={<Clipboard className="size-5" />}
       right={<HomeButton onClick={onHome} />}
       footer={
@@ -435,7 +536,7 @@ function GroupStep({
       }
     >
       <div className="-mt-2 mb-6 flex gap-1.5">
-        {GROUPS.map((x, i) => (
+        {groups.map((x, i) => (
           <div key={x.id} className={`h-1.5 flex-1 rounded-full ${i <= index ? "bg-tomato" : "bg-line/70"}`} />
         ))}
       </div>
@@ -539,13 +640,28 @@ function Processing({ onDone, factCount }: { onDone: () => void; factCount: numb
   );
 }
 
+function AreasExamined({ areas }: { areas: SymptomGroup[] }) {
+  return (
+    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+      Areas examined:
+      {areas.map((a) => (
+        <span key={a.id} className="rounded-full border border-line bg-card px-2 py-0.5 text-ink">
+          {a.title}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function ResultScreen({
   results,
+  areas,
   onDetails,
   onNew,
   onHome,
 }: {
   results: Result[];
+  areas: SymptomGroup[];
   onDetails: (id: ConclusionId) => void;
   onNew: () => void;
   onHome: () => void;
@@ -573,7 +689,11 @@ function ResultScreen({
           <h3 className="mt-4 font-display text-2xl font-semibold">No disease identified</h3>
           <p className="mt-2 max-w-sm text-muted">
             None of the rules in the knowledge base fired. The plant may be healthy, or the observed symptoms are not covered by this system.
+            Try a new diagnosis with more areas selected.
           </p>
+          <div className="mt-5">
+            <AreasExamined areas={areas} />
+          </div>
         </div>
       </Window>
     );
@@ -618,6 +738,10 @@ function ResultScreen({
           </div>
           <CfBar cf={top.cf} />
         </div>
+      </div>
+
+      <div className="mt-5">
+        <AreasExamined areas={areas} />
       </div>
 
       {others.length > 0 && (
@@ -891,12 +1015,30 @@ export default function ExpertSystem() {
   const [results, setResults] = useState<Result[]>([]);
   const [detail, setDetail] = useState<{ id: ConclusionId; from: Screen } | null>(null);
 
+  const [areas, setAreas] = useState<string[]>([]);
+  // Only the areas the user said are affected, kept in the knowledge base's order.
+  const groups = GROUPS.filter((g) => areas.includes(g.id));
+
   const goMenu = () => setScreen("menu");
 
   const startDiagnosis = () => {
     setAnswers({});
+    setAreas([]);
+    setStep(0);
+    setScreen("areas");
+    window.scrollTo({ top: 0 });
+  };
+
+  const toggleArea = (id: string) => setAreas((prev) => (prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]));
+
+  const continueFromAreas = () => {
+    // Drop answers from areas the user has since deselected.
+    setAnswers((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([id]) => areas.includes(symptomById(id as SymptomId).group))),
+    );
     setStep(0);
     setScreen("question");
+    window.scrollTo({ top: 0 });
   };
 
   const setAnswer = (id: SymptomId, a: Answer | undefined) =>
@@ -908,7 +1050,7 @@ export default function ExpertSystem() {
     });
 
   const next = () => {
-    if (step < GROUPS.length - 1) {
+    if (step < groups.length - 1) {
       setStep(step + 1);
       window.scrollTo({ top: 0 });
     } else {
@@ -921,7 +1063,7 @@ export default function ExpertSystem() {
     if (step > 0) {
       setStep(step - 1);
       window.scrollTo({ top: 0 });
-    } else setScreen("intro");
+    } else setScreen("areas");
   };
 
   const openDetails = (id: ConclusionId, from: Screen) => {
@@ -940,14 +1082,26 @@ export default function ExpertSystem() {
     case "intro":
       view = <Intro onStart={startDiagnosis} onHome={goMenu} />;
       break;
+    case "areas":
+      view = (
+        <Areas
+          selected={areas}
+          onToggle={toggleArea}
+          onToggleAll={() => setAreas(areas.length === GROUPS.length ? [] : GROUPS.map((g) => g.id))}
+          onBack={() => setScreen("intro")}
+          onContinue={continueFromAreas}
+          onHome={goMenu}
+        />
+      );
+      break;
     case "question":
-      view = <GroupStep index={step} answers={answers} onAnswer={setAnswer} onBack={back} onNext={next} onHome={goMenu} />;
+      view = <GroupStep index={step} groups={groups} answers={answers} onAnswer={setAnswer} onBack={back} onNext={next} onHome={goMenu} />;
       break;
     case "processing":
       view = <Processing factCount={Object.keys(answers).length} onDone={() => setScreen("result")} />;
       break;
     case "result":
-      view = <ResultScreen results={results} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} onHome={goMenu} />;
+      view = <ResultScreen results={results} areas={groups} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} onHome={goMenu} />;
       break;
     case "details":
       view = detail && <Details id={detail.id} onBack={() => setScreen(detail.from)} onHome={goMenu} />;
@@ -983,6 +1137,7 @@ export default function ExpertSystem() {
         active={active}
         go={go}
         step={step}
+        groups={groups}
         answers={answers}
         onStep={(i) => {
           setStep(i);
