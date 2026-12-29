@@ -27,11 +27,12 @@ import {
   Gear,
   Home,
   Info,
+  Leaf,
   Refresh,
   Stethoscope,
 } from "./Icons";
 
-type Screen = "splash" | "menu" | "intro" | "areas" | "question" | "processing" | "result" | "details" | "kb" | "about" | "exit";
+type Screen = "splash" | "menu" | "intro" | "areas" | "question" | "processing" | "result" | "details" | "kb" | "treatments" | "about" | "exit";
 type Answers = Partial<Record<SymptomId, Answer>>;
 
 const SPLASH_MS = 2400;
@@ -167,7 +168,8 @@ function Menu({ go }: { go: (s: Screen) => void }) {
     [RULES.length, "Rules", "R001–R" + String(RULES.length).padStart(3, "0")],
   ] as const;
   const cards = [
-    { label: "Disease Information", desc: `Browse ${DISEASE_COUNT} diseases and ${PEST_COUNT} pests with treatments.`, icon: Book, to: "kb" as Screen },
+    { label: "Disease Information", desc: `Browse ${DISEASE_COUNT} diseases and ${PEST_COUNT} pests.`, icon: Book, to: "kb" as Screen },
+    { label: "Treatment Information", desc: `Treatment and control steps T01–T${CONCLUSIONS.length}.`, icon: Leaf, to: "treatments" as Screen },
     { label: "About System", desc: "Forward chaining and certainty factor explained.", icon: Info, to: "about" as Screen },
   ];
   return (
@@ -206,7 +208,7 @@ function Menu({ go }: { go: (s: Screen) => void }) {
         ))}
       </dl>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      <div className="mt-6 grid gap-3 xl:grid-cols-3">
         {cards.map(({ label, desc, icon: Icon, to }) => (
           <button
             key={label}
@@ -243,6 +245,7 @@ const NAV: { label: string; icon: (p: { className?: string }) => React.ReactNode
   { label: "Home", icon: Home, to: "menu", match: ["menu"] },
   { label: "Diagnose Disease", icon: Stethoscope, to: "intro", match: ["intro", "areas", "question", "processing", "result"] },
   { label: "Disease Information", icon: Book, to: "kb", match: ["kb"] },
+  { label: "Treatment Information", icon: Leaf, to: "treatments", match: ["treatments"] },
   { label: "About System", icon: Info, to: "about", match: ["about"] },
 ];
 
@@ -349,7 +352,7 @@ function MobileNav({ active, go }: { active: Screen; go: (s: Screen) => void }) 
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         aria-label="Main"
       >
-        <ul className="grid h-16 grid-cols-5">
+        <ul className="grid h-16 grid-cols-6">
           {MOBILE_TABS.map(({ label, icon: Icon, to, match }) => {
             const on = match.includes(active);
             return (
@@ -380,7 +383,8 @@ const MOBILE_TABS: typeof NAV = [
   { ...NAV[0], label: "Home" },
   { ...NAV[1], label: "Diagnose" },
   { ...NAV[2], label: "Diseases" },
-  { ...NAV[3], label: "About" },
+  { ...NAV[3], label: "Treatment" },
+  { ...NAV[4], label: "About" },
   { label: "Exit", icon: ExitIcon, to: "exit", match: [] },
 ];
 
@@ -765,13 +769,75 @@ function AreaResult({
   );
 }
 
+/** What the user answered, and which rules each answer helped to fire. */
+function YourInputs({ answers, results, areas }: { answers: Answers; results: Result[]; areas: SymptomGroup[] }) {
+  const total = Object.keys(answers).length;
+  return (
+    <section className="mt-6 rounded-2xl border border-line bg-card">
+      <header className="border-b border-line px-4 py-3 sm:px-5">
+        <h4 className="font-display text-lg font-semibold">Your inputs ({total})</h4>
+        <p className="text-sm text-muted">The symptoms you marked, and the rules each one helped to fire.</p>
+      </header>
+      {total === 0 && <p className="px-4 py-4 text-sm text-muted sm:px-5">You did not mark any symptom.</p>}
+      {areas.map((area) => {
+        const marked = symptomsInGroup(area.id).filter((s) => answers[s.id]);
+        if (marked.length === 0) return null;
+        return (
+          <div key={area.id} className="border-b border-line px-4 py-4 last:border-b-0 sm:px-5">
+            <h5 className="text-xs font-semibold uppercase tracking-wider text-muted">{area.title}</h5>
+            <ul className="mt-2 grid gap-3">
+              {marked.map((s) => {
+                const yes = answers[s.id] === "yes";
+                const hits = results
+                  .map((r) => ({ id: r.id, rules: r.fired.filter((f) => f.rule.if.includes(s.id)) }))
+                  .filter((h) => h.rules.length > 0);
+                return (
+                  <li key={s.id} className="grid gap-2 md:grid-cols-2 md:gap-6">
+                    <div className="flex items-start gap-2 text-sm">
+                      <Code tone="leaf">{s.id}</Code>
+                      <span className="min-w-0 flex-1">{s.text}</span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${yes ? "bg-leaf text-white" : "bg-amber-100 text-amber-900"}`}
+                      >
+                        {yes ? "Yes" : "Not sure"}
+                      </span>
+                    </div>
+                    {hits.length > 0 ? (
+                      <ul className="grid content-start gap-1.5">
+                        {hits.map((h) => (
+                          <li key={h.id} className="flex flex-wrap items-center gap-1.5 text-sm">
+                            <span className="font-medium">{conclusionById(h.id).name}</span>
+                            {h.rules.map((f) => (
+                              <Code key={f.rule.id} tone="tomato">
+                                {f.rule.id}
+                              </Code>
+                            ))}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-muted">No rule fired from this symptom.</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function ResultScreen({
   results,
+  answers,
   areas,
   onDetails,
   onNew,
 }: {
   results: Result[];
+  answers: Answers;
   areas: SymptomGroup[];
   onDetails: (id: ConclusionId) => void;
   onNew: () => void;
@@ -801,6 +867,7 @@ function ResultScreen({
             <AreasExamined areas={areas} />
           </div>
         </div>
+        <YourInputs answers={answers} results={results} areas={areas} />
       </Window>
     );
   }
@@ -838,6 +905,8 @@ function ResultScreen({
           <AreaResult key={area.id} area={area} found={found} onDetails={onDetails} />
         ))}
       </div>
+
+      <YourInputs answers={answers} results={results} areas={areas} />
 
       <div className="mt-6 rounded-xl border border-line bg-paper/60">
         <button
@@ -949,8 +1018,28 @@ function Details({ id, onBack }: { id: ConclusionId; onBack: () => void }) {
   );
 }
 
+type Kind = "All" | "Disease" | "Pest";
+
+function KindFilter({ value, onChange }: { value: Kind; onChange: (k: Kind) => void }) {
+  return (
+    <div className="flex rounded-lg border border-line bg-white p-0.5 text-xs font-medium" role="group" aria-label="Filter">
+      {(["All", "Disease", "Pest"] as const).map((f) => (
+        <button
+          key={f}
+          type="button"
+          aria-pressed={value === f}
+          onClick={() => onChange(f)}
+          className={`rounded-md px-3 py-1.5 transition ${value === f ? "bg-leaf text-white" : "text-muted hover:text-ink"}`}
+        >
+          {f === "All" ? "All" : `${f}s`}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function KnowledgeBase({ onOpen, onHome }: { onOpen: (id: ConclusionId) => void; onHome: () => void }) {
-  const [filter, setFilter] = useState<"All" | "Disease" | "Pest">("All");
+  const [filter, setFilter] = useState<Kind>("All");
   const list = CONCLUSIONS.filter((c) => filter === "All" || c.kind === filter);
   return (
     <Window
@@ -967,20 +1056,7 @@ function KnowledgeBase({ onOpen, onHome }: { onOpen: (id: ConclusionId) => void;
         <p className="text-sm text-muted">
           {DISEASE_COUNT} diseases and {PEST_COUNT} pests in the knowledge base.
         </p>
-        <div className="flex rounded-lg border border-line bg-white p-0.5 text-xs font-medium" role="tablist">
-          {(["All", "Disease", "Pest"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              role="tab"
-              aria-selected={filter === f}
-              onClick={() => setFilter(f)}
-              className={`rounded-md px-3 py-1.5 transition ${filter === f ? "bg-leaf text-white" : "text-muted hover:text-ink"}`}
-            >
-              {f === "All" ? "All" : `${f}s`}
-            </button>
-          ))}
-        </div>
+        <KindFilter value={filter} onChange={setFilter} />
       </div>
       <ul className="grid gap-2.5 sm:grid-cols-2">
         {list.map((d) => (
@@ -1001,6 +1077,40 @@ function KnowledgeBase({ onOpen, onHome }: { onOpen: (id: ConclusionId) => void;
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
             </button>
+          </li>
+        ))}
+      </ul>
+    </Window>
+  );
+}
+
+function Treatments({ onOpen }: { onOpen: (id: ConclusionId) => void }) {
+  const [filter, setFilter] = useState<Kind>("All");
+  const list = CONCLUSIONS.filter((c) => filter === "All" || c.kind === filter);
+  return (
+    <Window title="Treatment Information" icon={<Leaf className="size-5" />} wide>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">Treatment and control steps for every disease and pest in the knowledge base.</p>
+        <KindFilter value={filter} onChange={setFilter} />
+      </div>
+      <ul className="grid gap-4 md:grid-cols-2">
+        {list.map((d) => (
+          <li key={d.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
+            <div className="flex items-center gap-3">
+              <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-leaf-soft/60">
+                <LeafArt variant={d.art} className="size-10" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-display text-lg font-semibold leading-tight">{d.name}</h3>
+                <p className="text-xs text-muted">
+                  <span className="font-mono">{d.id}</span> · {d.type}
+                </p>
+              </div>
+            </div>
+            <TreatmentBox id={d.id} />
+            <Button variant="secondary" onClick={() => onOpen(d.id)} className="mt-auto w-full">
+              View {d.kind === "Pest" ? "Pest" : "Disease"} <ChevronRight className="size-4" />
+            </Button>
           </li>
         ))}
       </ul>
@@ -1171,13 +1281,16 @@ export default function ExpertSystem() {
       view = <Processing factCount={Object.keys(answers).length} onDone={() => setScreen("result")} />;
       break;
     case "result":
-      view = <ResultScreen results={results} areas={groups} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} />;
+      view = <ResultScreen results={results} answers={answers} areas={groups} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} />;
       break;
     case "details":
       view = detail && <Details id={detail.id} onBack={() => setScreen(detail.from)} />;
       break;
     case "kb":
       view = <KnowledgeBase onOpen={(id) => openDetails(id, "kb")} onHome={goMenu} />;
+      break;
+    case "treatments":
+      view = <Treatments onOpen={(id) => openDetails(id, "treatments")} />;
       break;
     case "about":
       view = <About onHome={goMenu} />;

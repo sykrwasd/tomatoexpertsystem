@@ -72,3 +72,8 @@ export const Gear = ({ className }: P) => (
     <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
   </svg>
 );
+export const Leaf = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M5 19C4 10 9 4 20 4c0 11-6 16-15 15zM5 19l8-8" />
+  </svg>
+);
