@@ -15,7 +15,7 @@ import {
   type SymptomId,
   type SymptomGroup,
 } from "@/lib/knowledge";
-import { ANSWER_CF, FIRING_THRESHOLD, infer, resultsForArea, type Answer, type Result } from "@/lib/inference";
+import { ANSWER_CF, FIRING_THRESHOLD, infer, pendingRules, resultsForArea, type Answer, type Result } from "@/lib/inference";
 import { LeafArt, TomatoLogo } from "./Art";
 import {
   Book,
@@ -696,7 +696,9 @@ function AreaResult({
 }) {
   const top = found[0];
   const d = conclusionById(top.id);
-  const others = found.slice(1, 4);
+  const [showAll, setShowAll] = useState(false);
+  const others = showAll ? found.slice(1) : found.slice(1, 4);
+  const hidden = found.length - 1 - others.length;
   return (
     <section className="flex flex-col rounded-2xl border border-line bg-card">
       <header className="flex items-center gap-2.5 border-b border-line px-4 py-3">
@@ -758,6 +760,15 @@ function AreaResult({
                 </li>
               ))}
             </ul>
+            {hidden > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="mt-1 px-1.5 text-xs font-medium text-leaf-dark underline-offset-4 hover:underline"
+              >
+                Show {hidden} more
+              </button>
+            )}
           </div>
         )}
 
@@ -772,6 +783,7 @@ function AreaResult({
 /** What the user answered, and which rules each answer helped to fire. */
 function YourInputs({ answers, results, areas }: { answers: Answers; results: Result[]; areas: SymptomGroup[] }) {
   const total = Object.keys(answers).length;
+  const pending = pendingRules(answers);
   return (
     <section className="mt-6 rounded-2xl border border-line bg-card">
       <header className="border-b border-line px-4 py-3 sm:px-5">
@@ -791,6 +803,7 @@ function YourInputs({ answers, results, areas }: { answers: Answers; results: Re
                 const hits = results
                   .map((r) => ({ id: r.id, rules: r.fired.filter((f) => f.rule.if.includes(s.id)) }))
                   .filter((h) => h.rules.length > 0);
+                const possible = yes ? [] : [...new Set(pending.filter((r) => r.if.includes(s.id)).map((r) => conclusionById(r.then).name))];
                 return (
                   <li key={s.id} className="grid gap-2 md:grid-cols-2 md:gap-6">
                     <div className="flex items-start gap-2 text-sm">
@@ -802,7 +815,17 @@ function YourInputs({ answers, results, areas }: { answers: Answers; results: Re
                         {yes ? "Yes" : "Not sure"}
                       </span>
                     </div>
-                    {hits.length > 0 ? (
+                    {!yes ? (
+                      <p className="text-sm text-muted">
+                        Not counted as evidence.
+                        {possible.length > 0 && (
+                          <>
+                            {" "}
+                            Check again, it may point to <span className="font-medium text-ink">{possible.join(", ")}</span>.
+                          </>
+                        )}
+                      </p>
+                    ) : hits.length > 0 ? (
                       <ul className="grid content-start gap-1.5">
                         {hits.map((h) => (
                           <li key={h.id} className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -854,14 +877,21 @@ function ResultScreen({
   );
 
   if (results.length === 0) {
+    const marked = Object.values(answers);
+    const unsure = marked.filter((a) => a === "unsure").length;
     return (
       <Window title="Diagnosis Result" icon={<CheckCircle className="size-5" />} footer={footer}>
         <div className="flex flex-col items-center py-6 text-center">
           <LeafArt variant="healthy" className="size-32" />
-          <h3 className="mt-4 font-display text-2xl font-semibold">No disease identified</h3>
+          <h3 className="mt-4 font-display text-2xl font-semibold">
+            {marked.length > 0 ? "Not enough information" : "No disease identified"}
+          </h3>
           <p className="mt-2 max-w-sm text-muted">
-            None of the rules in the knowledge base fired. The plant may be healthy, or the observed symptoms are not covered by this system.
-            Try a new diagnosis with more areas selected.
+            {marked.length === 0
+              ? "You did not mark any symptom, so no rule fired. The plant may be healthy, or its symptoms are not covered by this system."
+              : unsure > 0
+                ? "There is not enough confirmed evidence to fire any rule. Check the symptoms you marked Not sure again, then start a new diagnosis."
+                : "The symptoms you marked are not enough to fire any rule. Look for other symptoms, or select more areas, then start a new diagnosis."}
           </p>
           <div className="mt-5">
             <AreasExamined areas={areas} />
@@ -875,7 +905,6 @@ function ResultScreen({
   const perArea = areas.map((a) => ({ area: a, found: resultsForArea(results, a.id) }));
   const withFindings = perArea.filter((p) => p.found.length > 0);
   const clear = perArea.filter((p) => p.found.length === 0);
-  const problems = new Set(withFindings.map((p) => p.found[0].id));
   const cols =
     withFindings.length >= 3 ? "md:grid-cols-2 xl:grid-cols-3" : withFindings.length === 2 ? "md:grid-cols-2" : "max-w-xl";
 
@@ -884,12 +913,12 @@ function ResultScreen({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="font-display text-2xl font-semibold tracking-tight">
-            {problems.size} problem{problems.size === 1 ? "" : "s"} detected in {withFindings.length} of {areas.length} area
+            {results.length} possible problem{results.length === 1 ? "" : "s"} found in {withFindings.length} of {areas.length} area
             {areas.length === 1 ? "" : "s"}
           </h3>
           {clear.length > 0 && (
             <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted">
-              No problem detected in:
+              No problem found in:
               {clear.map(({ area }) => (
                 <span key={area.id} className="rounded-full border border-line bg-card px-2 py-0.5 text-xs text-ink">
                   {area.title}
@@ -1159,7 +1188,7 @@ function About({ onHome }: { onHome: () => void }) {
         <div>
           <h4 className="font-semibold">Certainty factors</h4>
           <p className="mt-1 text-muted">
-            Answer certainty: Yes = {ANSWER_CF.yes.toFixed(1)}, Not sure = {ANSWER_CF.unsure.toFixed(1)}, unmarked = 0. A fired rule contributes CF<sub>premise</sub> ×
+            Answer certainty: Yes = {ANSWER_CF.yes.toFixed(1)}, unmarked = 0. Not sure means unknown: it is not counted as evidence, and the result asks you to check it again. A fired rule contributes CF<sub>premise</sub> ×
             CF<sub>rule</sub>. Multiple rules for the same conclusion are combined with:
           </p>
           <p className="mt-2 rounded-lg bg-paper px-3 py-2 text-center font-mono text-xs">
@@ -1278,7 +1307,7 @@ export default function ExpertSystem() {
       view = <GroupStep index={step} groups={groups} answers={answers} onAnswer={setAnswer} onBack={back} onNext={next} />;
       break;
     case "processing":
-      view = <Processing factCount={Object.keys(answers).length} onDone={() => setScreen("result")} />;
+      view = <Processing factCount={Object.values(answers).filter((a) => a === "yes").length} onDone={() => setScreen("result")} />;
       break;
     case "result":
       view = <ResultScreen results={results} answers={answers} areas={groups} onDetails={(id) => openDetails(id, "result")} onNew={startDiagnosis} />;

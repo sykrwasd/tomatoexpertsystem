@@ -3,8 +3,11 @@ import { CONCLUSIONS, RULES, symptomById, type ConclusionId, type Rule, type Sym
 
 export type Answer = "yes" | "unsure";
 
-/** Certainty the user attaches to each answer. Unanswered symptoms count as No (0). */
-export const ANSWER_CF: Record<Answer, number> = { yes: 1.0, unsure: 0.5 };
+/**
+ * Certainty the user attaches to each answer. "Not sure" is unknown: it is no evidence
+ * for or against, so it cannot fire a rule. Unanswered symptoms count as No (0).
+ */
+export const ANSWER_CF: Record<Answer, number> = { yes: 1.0, unsure: 0 };
 
 /** Minimum premise certainty for a rule to fire. */
 export const FIRING_THRESHOLD = 0.2;
@@ -48,6 +51,14 @@ export function infer(answers: Partial<Record<SymptomId, Answer>>): Result[] {
   }
 
   return [...results.values()].filter((r) => r.cf > 0).sort((a, b) => b.cf - a.cf);
+}
+
+/**
+ * Rules that have not fired only because at least one premise was answered "Not sure":
+ * every premise is Yes or Not sure. These are what the user should check again.
+ */
+export function pendingRules(answers: Partial<Record<SymptomId, Answer>>): Rule[] {
+  return RULES.filter((r) => r.if.every((s) => answers[s]) && r.if.some((s) => answers[s] === "unsure"));
 }
 
 /**
