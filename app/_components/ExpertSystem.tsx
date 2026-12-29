@@ -12,10 +12,22 @@ import {
   symptomById,
   symptomsInGroup,
   type ConclusionId,
+  type Conflict,
   type SymptomId,
   type SymptomGroup,
 } from "@/lib/knowledge";
-import { ANSWER_CF, FIRING_THRESHOLD, infer, pendingRules, resultsForArea, type Answer, type Result } from "@/lib/inference";
+import {
+  ANSWER_CF,
+  FIRING_THRESHOLD,
+  MAX_CONCLUSIONS,
+  conflictsIn,
+  evidenceAreas,
+  infer,
+  mainArea,
+  pendingRules,
+  type Answer,
+  type Result,
+} from "@/lib/inference";
 import { LeafArt, TomatoLogo } from "./Art";
 import {
   Book,
@@ -32,7 +44,7 @@ import {
   Stethoscope,
 } from "./Icons";
 
-type Screen = "splash" | "menu" | "intro" | "areas" | "question" | "processing" | "result" | "details" | "kb" | "treatments" | "about" | "exit";
+type Screen = "splash" | "menu" | "intro" | "areas" | "question" | "review" | "processing" | "result" | "details" | "kb" | "treatments" | "about" | "exit";
 type Answers = Partial<Record<SymptomId, Answer>>;
 
 const SPLASH_MS = 2400;
@@ -243,7 +255,7 @@ function Menu({ go }: { go: (s: Screen) => void }) {
 
 const NAV: { label: string; icon: (p: { className?: string }) => React.ReactNode; to: Screen; match: Screen[] }[] = [
   { label: "Home", icon: Home, to: "menu", match: ["menu"] },
-  { label: "Diagnose Disease", icon: Stethoscope, to: "intro", match: ["intro", "areas", "question", "processing", "result"] },
+  { label: "Diagnose Disease", icon: Stethoscope, to: "intro", match: ["intro", "areas", "question", "review", "processing", "result"] },
   { label: "Disease Information", icon: Book, to: "kb", match: ["kb"] },
   { label: "Treatment Information", icon: Leaf, to: "treatments", match: ["treatments"] },
   { label: "About System", icon: Info, to: "about", match: ["about"] },
@@ -611,6 +623,75 @@ function GroupStep({
   );
 }
 
+/** Asks again about contradictory symptoms that were both answered Yes. */
+function Review({
+  conflicts,
+  answers,
+  onAnswer,
+  onBack,
+  onNext,
+}: {
+  conflicts: Conflict[];
+  answers: Answers;
+  onAnswer: (id: SymptomId, a: Answer | undefined) => void;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const choices: { value: Answer | undefined; label: string }[] = [...OPTIONS, { value: undefined, label: "No" }];
+  return (
+    <Window
+      title="Check Your Answers"
+      icon={<Clipboard className="size-5" />}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onBack}>
+            <ChevronLeft className="size-4" /> Back
+          </Button>
+          <Button onClick={onNext}>
+            Diagnose <ChevronRight className="size-4" />
+          </Button>
+        </>
+      }
+    >
+      <h3 className="font-display text-2xl font-semibold tracking-tight">Some answers contradict each other</h3>
+      <p className="mt-1 text-sm text-muted">Look at the plant again and correct these answers. If you are sure both are true, leave them as they are.</p>
+      <ul className="mt-6 grid gap-4">
+        {conflicts.map((c) => (
+          <li key={c.pair.join()} className="rounded-2xl border border-line bg-card">
+            <p className="border-b border-line px-4 py-3 text-sm font-medium">{c.reason}</p>
+            {c.pair.map((id) => (
+              <div key={id} className="flex flex-col gap-2 border-b border-line px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:gap-3">
+                <div className="flex flex-1 items-start gap-2.5">
+                  <Code tone="leaf">{id}</Code>
+                  <span className="text-sm leading-snug">{symptomById(id).text}</span>
+                </div>
+                <div className="flex shrink-0 gap-1.5 self-end sm:self-auto" role="group" aria-label={`Answer for ${id}`}>
+                  {choices.map((o) => {
+                    const on = answers[id] === o.value;
+                    return (
+                      <button
+                        key={o.label}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => onAnswer(id, o.value)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-leaf ${
+                          on ? "border-leaf bg-leaf text-white" : "border-line bg-white text-muted hover:border-leaf/60 hover:text-ink"
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </Window>
+  );
+}
+
 function Cog({ size, className, reverse }: { size: number; className?: string; reverse?: boolean }) {
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className={className} aria-hidden="true">
@@ -688,14 +769,18 @@ function TreatmentBox({ id }: { id: ConclusionId }) {
 function AreaResult({
   area,
   found,
+  areas,
   onDetails,
 }: {
   area: SymptomGroup;
+  areas: SymptomGroup[];
   found: Result[];
   onDetails: (id: ConclusionId) => void;
 }) {
   const top = found[0];
   const d = conclusionById(top.id);
+  const evidence = evidenceAreas(top);
+  const alsoIn = areas.filter((a) => a.id !== area.id && evidence.has(a.id));
   const [showAll, setShowAll] = useState(false);
   const others = showAll ? found.slice(1) : found.slice(1, 4);
   const hidden = found.length - 1 - others.length;
@@ -734,6 +819,9 @@ function AreaResult({
             </span>
           </div>
           <CfBar cf={top.cf} />
+          {alsoIn.length > 0 && (
+            <p className="mt-2 text-xs text-muted">Also supported by: {alsoIn.map((a) => a.title).join(", ")}</p>
+          )}
         </div>
 
         <TreatmentBox id={d.id} />
@@ -852,6 +940,40 @@ function YourInputs({ answers, results, areas }: { answers: Answers; results: Re
   );
 }
 
+/** Shown instead of treatments when too many conclusions fire to be believable. */
+function Inconclusive({ results, allYes, onDetails }: { results: Result[]; allYes: boolean; onDetails: (id: ConclusionId) => void }) {
+  return (
+    <>
+      <p className="mt-2 max-w-3xl text-sm text-muted">
+        {allYes
+          ? "You answered Yes to every question, which is unlikely for one plant, so no treatment is recommended."
+          : `Your answers match ${results.length} problems at once, which is unlikely for one plant, so no treatment is recommended.`}{" "}
+        Check your answers again and mark only
+        what you clearly see, or ask an agricultural officer.
+      </p>
+      <ul className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {results.map((r) => (
+          <li key={r.id}>
+            <button
+              type="button"
+              onClick={() => onDetails(r.id)}
+              className="grid w-full grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 rounded-xl border border-line bg-card px-3 py-2.5 text-left text-sm transition hover:border-leaf"
+            >
+              <span className="min-w-0">
+                <span className="font-mono text-xs text-muted">{r.id}</span> {conclusionById(r.id).name}
+              </span>
+              <span className="font-mono text-xs text-muted">{r.cf.toFixed(2)}</span>
+              <span className="col-span-2">
+                <CfBar cf={r.cf} tone="muted" />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function ResultScreen({
   results,
   answers,
@@ -902,9 +1024,16 @@ function ResultScreen({
     );
   }
 
-  const perArea = areas.map((a) => ({ area: a, found: resultsForArea(results, a.id) }));
-  const withFindings = perArea.filter((p) => p.found.length > 0);
-  const clear = perArea.filter((p) => p.found.length === 0);
+  // Each conclusion is listed once, under the area of its main symptom.
+  const withFindings = areas
+    .map((a) => ({ area: a, found: results.filter((r) => mainArea(r) === a.id) }))
+    .filter((p) => p.found.length > 0);
+  const contributing = new Set(results.flatMap((r) => [...evidenceAreas(r)]));
+  const clear = areas.filter((a) => !contributing.has(a.id));
+  // Yes to every question asked, or too many conclusions, is not a believable description of one plant.
+  const allYes = areas.every((a) => symptomsInGroup(a.id).every((s) => answers[s.id] === "yes"));
+  const inconclusive = allYes || results.length > MAX_CONCLUSIONS;
+  const conflicts = conflictsIn(answers);
   const cols =
     withFindings.length >= 3 ? "md:grid-cols-2 xl:grid-cols-3" : withFindings.length === 2 ? "md:grid-cols-2" : "max-w-xl";
 
@@ -913,13 +1042,16 @@ function ResultScreen({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="font-display text-2xl font-semibold tracking-tight">
-            {results.length} possible problem{results.length === 1 ? "" : "s"} found in {withFindings.length} of {areas.length} area
-            {areas.length === 1 ? "" : "s"}
+            {inconclusive
+              ? allYes
+                ? "Inconclusive: every symptom was marked Yes"
+                : "Inconclusive: too many problems detected"
+              : `${results.length} possible problem${results.length === 1 ? "" : "s"} found`}
           </h3>
           {clear.length > 0 && (
             <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted">
               No problem found in:
-              {clear.map(({ area }) => (
+              {clear.map((area) => (
                 <span key={area.id} className="rounded-full border border-line bg-card px-2 py-0.5 text-xs text-ink">
                   {area.title}
                 </span>
@@ -929,11 +1061,28 @@ function ResultScreen({
         </div>
       </div>
 
-      <div className={`mt-5 grid items-stretch gap-4 ${cols}`}>
-        {withFindings.map(({ area, found }) => (
-          <AreaResult key={area.id} area={area} found={found} onDetails={onDetails} />
-        ))}
-      </div>
+      {conflicts.length > 0 && (
+        <div className="mt-5 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">Some answers contradict each other, so this result may be unreliable.</p>
+          <ul className="mt-1 grid gap-1">
+            {conflicts.map((c) => (
+              <li key={c.pair.join()}>
+                <span className="font-mono text-xs">{c.pair.join(" + ")}</span>: {c.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {inconclusive ? (
+        <Inconclusive results={results} allYes={allYes} onDetails={onDetails} />
+      ) : (
+        <div className={`mt-5 grid items-stretch gap-4 ${cols}`}>
+          {withFindings.map(({ area, found }) => (
+            <AreaResult key={area.id} area={area} areas={areas} found={found} onDetails={onDetails} />
+          ))}
+        </div>
+      )}
 
       <YourInputs answers={answers} results={results} areas={areas} />
 
@@ -958,7 +1107,14 @@ function ResultScreen({
                   {r.fired.map((f) => (
                     <li key={f.rule.id} className="whitespace-nowrap">
                       <span className="text-tomato-dark">{f.rule.id}</span>: IF {f.rule.if.join(" ∧ ")} (CF {f.premiseCf.toFixed(2)}) × {f.rule.cf.toFixed(2)} ={" "}
-                      {f.ruleCf.toFixed(2)} → {f.cfBefore.toFixed(2)} ⇒ <b className="text-ink">{f.cfAfter.toFixed(2)}</b>
+                      {f.ruleCf.toFixed(2)}{" "}
+                      {f.counted ? (
+                        <>
+                          → {f.cfBefore.toFixed(2)} ⇒ <b className="text-ink">{f.cfAfter.toFixed(2)}</b>
+                        </>
+                      ) : (
+                        "(not added: same symptom already counted)"
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -1189,7 +1345,8 @@ function About({ onHome }: { onHome: () => void }) {
           <h4 className="font-semibold">Certainty factors</h4>
           <p className="mt-1 text-muted">
             Answer certainty: Yes = {ANSWER_CF.yes.toFixed(1)}, unmarked = 0. Not sure means unknown: it is not counted as evidence, and the result asks you to check it again. A fired rule contributes CF<sub>premise</sub> ×
-            CF<sub>rule</sub>. Multiple rules for the same conclusion are combined with:
+            CF<sub>rule</sub>. Rules for the same conclusion are combined with the formula below only when they share no
+            symptom, so each symptom is counted once:
           </p>
           <p className="mt-2 rounded-lg bg-paper px-3 py-2 text-center font-mono text-xs">
             CF<sub>combined</sub> = CF<sub>1</sub> + CF<sub>2</sub> × (1 − CF<sub>1</sub>)
@@ -1225,6 +1382,9 @@ export default function ExpertSystem() {
   const [results, setResults] = useState<Result[]>([]);
   const [detail, setDetail] = useState<{ id: ConclusionId; from: Screen } | null>(null);
 
+  // Contradictions found when the questions were finished; kept fixed while the user corrects them.
+  const [review, setReview] = useState<Conflict[]>([]);
+
   const [areas, setAreas] = useState<string[]>([]);
   // Only the areas the user said are affected, kept in the knowledge base's order.
   const groups = GROUPS.filter((g) => areas.includes(g.id));
@@ -1259,13 +1419,22 @@ export default function ExpertSystem() {
       return next;
     });
 
+  const diagnose = () => {
+    setResults(infer(answers));
+    setScreen("processing");
+    window.scrollTo({ top: 0 });
+  };
+
   const next = () => {
     if (step < groups.length - 1) {
       setStep(step + 1);
       window.scrollTo({ top: 0 });
     } else {
-      setResults(infer(answers));
-      setScreen("processing");
+      const found = conflictsIn(answers);
+      if (found.length === 0) return diagnose();
+      setReview(found);
+      setScreen("review");
+      window.scrollTo({ top: 0 });
     }
   };
 
@@ -1305,6 +1474,9 @@ export default function ExpertSystem() {
       break;
     case "question":
       view = <GroupStep index={step} groups={groups} answers={answers} onAnswer={setAnswer} onBack={back} onNext={next} />;
+      break;
+    case "review":
+      view = <Review conflicts={review} answers={answers} onAnswer={setAnswer} onBack={() => setScreen("question")} onNext={diagnose} />;
       break;
     case "processing":
       view = <Processing factCount={Object.values(answers).filter((a) => a === "yes").length} onDone={() => setScreen("result")} />;

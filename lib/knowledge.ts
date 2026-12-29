@@ -408,7 +408,22 @@ for (const r of RULES) {
 
 export const symptomById = (id: SymptomId) => symptomMap.get(id)!;
 export const conclusionById = (id: ConclusionId) => conclusionMap.get(id)!;
-export const symptomsInGroup = (group: string) => SYMPTOMS.filter((s) => s.group === group);
+const usedSymptoms = new Set(RULES.flatMap((r) => r.if));
+
+/** Questions to ask for a plant area. Symptoms that no rule uses are skipped, as they cannot affect the diagnosis. */
+export const symptomsInGroup = (group: string) => SYMPTOMS.filter((s) => s.group === group && usedSymptoms.has(s.id));
+
+/** Symptoms that are unlikely to be true of the same plant at the same time. */
+export interface Conflict {
+  pair: [SymptomId, SymptomId];
+  reason: string;
+}
+
+export const CONFLICTS: Conflict[] = [
+  { pair: ["G09", "G10"], reason: "Leaves normally curl either upward or downward, not both." },
+  { pair: ["G05", "G59"], reason: "The leaves either stay green while wilting, or turn permanently yellow." },
+  { pair: ["G56", "G57"], reason: "Recent weather is either humid and rainy, or hot with dry soil." },
+];
 export const rulesFor = (id: ConclusionId) => RULES.filter((r) => r.then === id);
 
 /** All symptoms that appear in any rule concluding the given disease/pest. */

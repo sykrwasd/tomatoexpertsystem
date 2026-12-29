@@ -1,5 +1,5 @@
 // Forward-chaining inference engine with MYCIN-style certainty factors.
-import { CONCLUSIONS, RULES, symptomById, type ConclusionId, type Rule, type SymptomId } from "./knowledge";
+import { CONCLUSIONS, CONFLICTS, RULES, symptomById, type ConclusionId, type Conflict, type Rule, type SymptomId } from "./knowledge";
 
 export type Answer = "yes" | "unsure";
 
@@ -16,6 +16,7 @@ export interface FiredRule {
   rule: Rule;
   premiseCf: number; // min of premise CFs (AND)
   ruleCf: number; // premiseCf × rule.cf
+  counted: boolean; // false when its evidence is already counted by a stronger rule
   cfBefore: number;
   cfAfter: number;
 }
@@ -28,6 +29,32 @@ export interface Result {
 
 /** Combine two positive certainty factors: CF1 + CF2 × (1 − CF1). */
 export const combine = (a: number, b: number) => a + b * (1 - a);
+
+/** More conclusions than this at once is not a believable diagnosis for one plant. */
+export const MAX_CONCLUSIONS = 3;
+
+/**
+ * Choose which fired rules of one conclusion to combine. CF combination assumes independent
+ * evidence, so rules sharing a symptom are never combined: each symptom counts once.
+ * Of all such selections, the one with the highest combined CF is used.
+ */
+function selectIndependent(fired: FiredRule[]): Set<FiredRule> {
+  let best: FiredRule[] = [];
+  let bestCf = 0;
+  const visit = (i: number, chosen: FiredRule[], used: Set<SymptomId>, cf: number) => {
+    if (cf > bestCf + 1e-9) {
+      best = chosen;
+      bestCf = cf;
+    }
+    for (let k = i; k < fired.length; k++) {
+      const f = fired[k];
+      if (f.rule.if.some((s) => used.has(s))) continue;
+      visit(k + 1, [...chosen, f], new Set([...used, ...f.rule.if]), combine(cf, f.ruleCf));
+    }
+  };
+  visit(0, [], new Set(), 0);
+  return new Set(best);
+}
 
 export function infer(answers: Partial<Record<SymptomId, Answer>>): Result[] {
   const facts = new Map<SymptomId, number>();
@@ -44,10 +71,17 @@ export function infer(answers: Partial<Record<SymptomId, Answer>>): Result[] {
     const premiseCf = Math.min(...rule.if.map((s) => facts.get(s) ?? 0));
     if (premiseCf < FIRING_THRESHOLD) continue;
     const ruleCf = premiseCf * rule.cf;
-    const r = results.get(rule.then)!;
-    const cfBefore = r.cf;
-    r.cf = combine(r.cf, ruleCf);
-    r.fired.push({ rule, premiseCf, ruleCf, cfBefore, cfAfter: r.cf });
+    results.get(rule.then)!.fired.push({ rule, premiseCf, ruleCf, counted: false, cfBefore: 0, cfAfter: 0 });
+  }
+
+  for (const r of results.values()) {
+    const counted = selectIndependent(r.fired);
+    for (const f of r.fired) {
+      f.cfBefore = r.cf;
+      f.counted = counted.has(f);
+      if (f.counted) r.cf = combine(r.cf, f.ruleCf);
+      f.cfAfter = r.cf;
+    }
   }
 
   return [...results.values()].filter((r) => r.cf > 0).sort((a, b) => b.cf - a.cf);
@@ -61,11 +95,16 @@ export function pendingRules(answers: Partial<Record<SymptomId, Answer>>): Rule[
   return RULES.filter((r) => r.if.every((s) => answers[s]) && r.if.some((s) => answers[s] === "unsure"));
 }
 
-/**
- * Conclusions supported by evidence from one symptom group (plant area):
- * those with at least one fired rule that uses a symptom from that area.
- * Keeps the overall CF ranking.
- */
-export function resultsForArea(results: Result[], area: string): Result[] {
-  return results.filter((r) => r.fired.some((f) => f.rule.if.some((s) => symptomById(s).group === area)));
+/** Pairs of contradictory symptoms that were both answered Yes. */
+export function conflictsIn(answers: Partial<Record<SymptomId, Answer>>): Conflict[] {
+  return CONFLICTS.filter((c) => c.pair.every((s) => answers[s] === "yes"));
 }
+
+/**
+ * The one plant area a conclusion is reported under, so it is never shown twice:
+ * the area of the main symptom, i.e. the first premise of its most basic fired rule.
+ */
+export const mainArea = (r: Result) => symptomById(r.fired[0].rule.if[0]).group;
+
+/** Every plant area with a symptom that helped to fire a rule for the conclusion. */
+export const evidenceAreas = (r: Result) => new Set(r.fired.flatMap((f) => f.rule.if.map((s) => symptomById(s).group)));
