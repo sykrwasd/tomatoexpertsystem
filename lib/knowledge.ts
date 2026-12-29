@@ -97,6 +97,7 @@ export const SYMPTOMS: Symptom[] = [
     ["G50", "Swollen root galls or root-knot nematode swellings."],
     ["G51", "General yellowing of entire canopy from top to bottom."],
     ["G52", "Premature blossom drop and failure to set fruit."],
+    ["G59", "Progressive wilting of lower leaves, often beginning on one side of the plant, with yellowing that becomes permanent."],
   ]),
   ...S("env", [
     ["G53", "Clouds of small white insects flying when foliage is moved (whiteflies)."],
@@ -105,7 +106,6 @@ export const SYMPTOMS: Symptom[] = [
     ["G56", "High relative humidity (>85%) and rainy weather."],
     ["G57", "High heat combined with dry soil moisture stress."],
     ["G58", "Recent application of an unknown chemical product before plant injury (context only; investigate whether pesticide or fertilizer)."],
-    ["G59", "Progressive wilting of lower leaves, often beginning on one side of the plant, with yellowing that becomes permanent."],
     ["G60", "Recent pesticide application followed by abnormal leaf damage or distortion."],
     ["G61", "Recent excessive fertilizer application followed by leaf scorch or plant damage."],
     ["G62", "Tomato fruits are directly exposed to strong sunlight due to insufficient leaf cover."],
