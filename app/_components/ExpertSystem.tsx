@@ -5,7 +5,6 @@ import {
   CONCLUSIONS,
   GROUPS,
   RULES,
-  SYMPTOMS,
   conclusionById,
   keySymptoms,
   rulesFor,
@@ -174,7 +173,7 @@ function Splash({ onDone }: { onDone: () => void }) {
 
 function Menu({ go }: { go: (s: Screen) => void }) {
   const stats = [
-    [ASKED_COUNT, "Symptoms", `asked, of ${SYMPTOMS.length} listed`],
+    [ASKED_COUNT, "Symptoms", "used by the rules"],
     [DISEASE_COUNT, "Diseases", "P01–P" + String(DISEASE_COUNT).padStart(2, "0")],
     [PEST_COUNT, "Pests", "H01–H" + String(PEST_COUNT).padStart(2, "0")],
     [RULES.length, "Rules", "R001–R" + String(RULES.length).padStart(3, "0")],
@@ -1324,7 +1323,7 @@ function About({ onHome }: { onHome: () => void }) {
         </p>
         <dl className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
           {[
-            [ASKED_COUNT, "Symptoms asked (G)"],
+            [ASKED_COUNT, "Symptoms (G)"],
             [DISEASE_COUNT, "Diseases (P)"],
             [PEST_COUNT, "Pests (H)"],
             [RULES.length, "Rules (R)"],
@@ -1339,8 +1338,8 @@ function About({ onHome }: { onHome: () => void }) {
         <div>
           <h4 className="font-semibold">Symptoms and questions</h4>
           <p className="mt-1 text-muted">
-            The knowledge base lists {SYMPTOMS.length} symptoms, and the system asks about the <b className="text-ink">{ASKED_COUNT}</b> that are used by at least one
-            rule. The other {SYMPTOMS.length - ASKED_COUNT} are not asked because they cannot change the diagnosis. You only see questions for the plant areas you select.
+            The system asks about <b className="text-ink">{ASKED_COUNT}</b> symptoms, each used by at least one rule. You only see questions for the plant areas you
+            select.
           </p>
         </div>
         <div>
