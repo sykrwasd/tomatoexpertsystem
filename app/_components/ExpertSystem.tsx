@@ -174,7 +174,7 @@ function Splash({ onDone }: { onDone: () => void }) {
 
 function Menu({ go }: { go: (s: Screen) => void }) {
   const stats = [
-    [SYMPTOMS.length, "Symptoms", "G01–G" + SYMPTOMS.length],
+    [ASKED_COUNT, "Symptoms", `asked, of ${SYMPTOMS.length} listed`],
     [DISEASE_COUNT, "Diseases", "P01–P" + String(DISEASE_COUNT).padStart(2, "0")],
     [PEST_COUNT, "Pests", "H01–H" + String(PEST_COUNT).padStart(2, "0")],
     [RULES.length, "Rules", "R001–R" + String(RULES.length).padStart(3, "0")],
@@ -1324,7 +1324,7 @@ function About({ onHome }: { onHome: () => void }) {
         </p>
         <dl className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
           {[
-            [SYMPTOMS.length, "Symptoms (G)"],
+            [ASKED_COUNT, "Symptoms asked (G)"],
             [DISEASE_COUNT, "Diseases (P)"],
             [PEST_COUNT, "Pests (H)"],
             [RULES.length, "Rules (R)"],
