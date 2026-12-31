@@ -1303,6 +1303,8 @@ function Treatments({ onOpen }: { onOpen: (id: ConclusionId) => void }) {
   );
 }
 
+const ASKED_COUNT = GROUPS.reduce((n, g) => n + symptomsInGroup(g.id).length, 0);
+
 function About({ onHome }: { onHome: () => void }) {
   return (
     <Window
@@ -1334,6 +1336,13 @@ function About({ onHome }: { onHome: () => void }) {
             </div>
           ))}
         </dl>
+        <div>
+          <h4 className="font-semibold">Symptoms and questions</h4>
+          <p className="mt-1 text-muted">
+            The knowledge base lists {SYMPTOMS.length} symptoms, and the system asks about the <b className="text-ink">{ASKED_COUNT}</b> that are used by at least one
+            rule. The other {SYMPTOMS.length - ASKED_COUNT} are not asked because they cannot change the diagnosis. You only see questions for the plant areas you select.
+          </p>
+        </div>
         <div>
           <h4 className="font-semibold">Inference method</h4>
           <p className="mt-1 text-muted">
